@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getClientData } from "@/lib/api/data.functions";
 import { useAuth } from "@/lib/auth-context";
 import { autoRecommendations } from "@/lib/health-recommendations";
 import { MEASUREMENT_FIELDS, calcIMC } from "@/lib/measurements";
@@ -17,22 +17,16 @@ function DashHome() {
 
   useEffect(() => {
     if (!user) return;
-    (async () => {
-      const [p, ph, m, r] = await Promise.all([
-        supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-        supabase.from("physical_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-        supabase.from("measurements").select("*").eq("user_id", user.id).is("deleted_at", null).order("created_at"),
-        supabase.from("recommendations").select("content").eq("client_id", user.id).is("deleted_at", null).order("created_at", { ascending: false }).limit(1),
-      ]);
-      setProfile(p.data); setPhys(ph.data); setMeasurements(m.data ?? []);
-      setLatestRec(r.data?.[0]?.content ?? null);
+    getClientData({ data: { clientId: user.id } }).then((d) => {
+      setProfile(d.profile); setPhys(d.phys); setMeasurements(d.measurements);
+      setLatestRec(d.recs[0]?.content ?? null);
       setLoading(false);
-    })();
+    });
   }, [user]);
 
   const latest = measurements[measurements.length - 1];
   const prev = measurements[measurements.length - 2];
-  const auto = useMemo(() => latest ? autoRecommendations(latest, prev) : [], [latest, prev]);
+  const auto = useMemo(() => latest ? autoRecommendations(latest, prev, phys?.age) : [], [latest, prev, phys]);
   const delta = latest && prev ? (Number(latest.weight_kg) - Number(prev.weight_kg)).toFixed(1) : null;
 
   if (loading) return <p className="text-muted-foreground">Cargando tu información...</p>;

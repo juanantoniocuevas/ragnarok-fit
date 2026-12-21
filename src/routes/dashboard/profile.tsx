@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { updateOwnProfile } from "@/lib/api/data.functions";
+import { ChangePassword } from "@/components/ChangePassword";
+import { displayLoginIdentifier, friendlyError } from "@/lib/client-login";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 
@@ -9,7 +11,7 @@ export const Route = createFileRoute("/dashboard/profile")({
 });
 
 function ProfilePage() {
-  const { user, role } = useAuth();
+  const { user, role, refresh } = useAuth();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -19,35 +21,25 @@ function ProfilePage() {
 
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from("profiles")
-      .select("full_name, phone, email, created_at")
-      .eq("id", user.id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error) toast.error("No se pudo cargar el perfil");
-        if (data) {
-          setFullName(data.full_name ?? "");
-          setPhone(data.phone ?? "");
-          setEmail(data.email ?? user.email ?? "");
-          setCreatedAt(data.created_at);
-        }
-        setLoading(false);
-      });
+    setFullName(user.full_name);
+    setPhone(user.phone ?? "");
+    setEmail(displayLoginIdentifier(user));
+    setCreatedAt(user.created_at);
+    setLoading(false);
   }, [user]);
 
   const onSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName.trim(), phone: phone.trim() || null })
-      .eq("id", user.id);
-    setSaving(false);
-    if (error) {
-      toast.error(error.message);
+    try {
+      await updateOwnProfile({ data: { fullName, phone: phone.trim() || null } });
+      await refresh();
+    } catch (error) {
+      toast.error(friendlyError(error));
       return;
+    } finally {
+      setSaving(false);
     }
     toast.success("Perfil actualizado");
   };
@@ -55,7 +47,7 @@ function ProfilePage() {
   if (loading) return <p className="text-muted-foreground">Cargando...</p>;
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl space-y-6">
       <h1 className="font-display text-3xl font-bold">Mi Perfil</h1>
       <p className="mt-1 text-sm text-muted-foreground">Administra tu información personal.</p>
 
@@ -67,7 +59,7 @@ function ProfilePage() {
               className="h-12 w-full rounded-md border border-border bg-input/30 px-3 outline-none focus:border-gold" />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium">Correo</label>
+            <label className="mb-1 block text-sm font-medium">Usuario</label>
             <input value={email} disabled
               className="h-12 w-full rounded-md border border-border bg-input/10 px-3 text-muted-foreground" />
           </div>
@@ -93,6 +85,7 @@ function ProfilePage() {
           </button>
         </form>
       </div>
+      <ChangePassword />
     </div>
   );
 }

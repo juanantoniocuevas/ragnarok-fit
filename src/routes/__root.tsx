@@ -61,9 +61,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:title", content: "Ragnarok Fit — Entrena como un guerrero. Vive más tiempo." },
       { name: "twitter:description", content: "Acompañamiento personalizado para mejorar tu salud, movilidad y calidad de vida." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/d4c0f62d-da6e-4347-b18b-270656344e16/id-preview-d34783bd--b5c84e00-96a4-4fd9-901c-e776eebb117b.lovable.app-1782204662728.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/d4c0f62d-da6e-4347-b18b-270656344e16/id-preview-d34783bd--b5c84e00-96a4-4fd9-901c-e776eebb117b.lovable.app-1782204662728.png" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },

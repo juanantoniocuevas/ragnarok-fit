@@ -17,12 +17,14 @@ export interface MeasurementFieldConfig {
   short: string;
   unit: string;
   min: number;
+  /** Peso y estatura son obligatorios; los perímetros se pueden dejar en blanco. */
+  required?: boolean;
   color: string;
 }
 
 export const MEASUREMENT_FIELDS: MeasurementFieldConfig[] = [
-  { key: "weight_kg",      label: "Peso",                       short: "Peso",           unit: "kg", min: 1,  color: "#D4A017" },
-  { key: "height_cm",      label: "Estatura",                   short: "Estatura",       unit: "cm", min: 50, color: "#22c55e" },
+  { key: "weight_kg",      label: "Peso",                       short: "Peso",           unit: "kg", min: 1,  required: true, color: "#D4A017" },
+  { key: "height_cm",      label: "Estatura",                   short: "Estatura",       unit: "cm", min: 50, required: true, color: "#22c55e" },
   { key: "arm_relaxed_cm", label: "Perímetro del brazo relajado",  short: "Brazo relajado", unit: "cm", min: 10, color: "#3b82f6" },
   { key: "arm_flexed_cm",  label: "Perímetro del brazo contraído", short: "Brazo contraído",unit: "cm", min: 10, color: "#a855f7" },
   { key: "calf_cm",        label: "Perímetro de la pantorrilla",   short: "Pantorrilla",    unit: "cm", min: 15, color: "#C67A45" },

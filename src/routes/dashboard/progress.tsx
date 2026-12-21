@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { supabase } from "@/integrations/supabase/client";
+import { getClientData } from "@/lib/api/data.functions";
 import { useAuth } from "@/lib/auth-context";
 import { MEASUREMENT_FIELDS, calcIMC } from "@/lib/measurements";
 
@@ -14,10 +14,7 @@ function Progress() {
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([
-      supabase.from("measurements").select("*").eq("user_id", user.id).is("deleted_at", null).order("created_at"),
-      supabase.from("recommendations").select("*").eq("client_id", user.id).is("deleted_at", null).order("created_at", { ascending: false }),
-    ]).then(([m, r]) => { setRows(m.data ?? []); setRecs(r.data ?? []); });
+    getClientData({ data: { clientId: user.id } }).then((d) => { setRows(d.measurements); setRecs(d.recs); });
   }, [user]);
 
   const timeline = [

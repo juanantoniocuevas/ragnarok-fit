@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { displayLoginIdentifier as displayUser } from "@/lib/client-login";
+import { displayLoginIdentifier as displayUser, friendlyError } from "@/lib/client-login";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
+import { addRecommendation, getClientData } from "@/lib/api/data.functions";
 import { useAuth } from "@/lib/auth-context";
 import { adminListManagedClients } from "@/lib/admin-clients.functions";
 import { toast } from "sonner";
@@ -37,8 +37,8 @@ function Page() {
 
   const loadHistory = async (cid: string) => {
     if (!cid) return setHistory([]);
-    const { data } = await supabase.from("recommendations").select("*").eq("client_id", cid).is("deleted_at", null).order("created_at", { ascending: false });
-    setHistory(data ?? []);
+    const data = await getClientData({ data: { clientId: cid } });
+    setHistory(data.recs);
   };
   useEffect(() => { loadHistory(clientId); }, [clientId]);
 
@@ -46,9 +46,14 @@ function Page() {
     e.preventDefault();
     if (!user || !clientId || !content.trim()) return;
     setSaving(true);
-    const { error } = await supabase.from("recommendations").insert({ client_id: clientId, admin_id: user.id, content: content.trim() });
-    setSaving(false);
-    if (error) return toast.error(error.message);
+    try {
+      await addRecommendation({ data: { clientId, content } });
+    } catch (error) {
+      toast.error(friendlyError(error));
+      return;
+    } finally {
+      setSaving(false);
+    }
     toast.success("Recomendación enviada");
     setContent("");
     loadHistory(clientId);

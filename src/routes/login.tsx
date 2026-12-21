@@ -1,25 +1,19 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { login } from "@/lib/api/auth.functions";
 import { useAuth } from "@/lib/auth-context";
 import { Logo } from "@/components/Logo";
 import { toast } from "sonner";
-import { CLIENT_LOGIN_DOMAIN, normalizeUsername } from "@/lib/client-login";
+import { friendlyError } from "@/lib/client-login";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
   component: LoginPage,
 });
 
-function toAuthEmail(identifier: string): string {
-  const value = identifier.trim();
-  if (value.includes("@")) return value.toLowerCase();
-  return `${normalizeUsername(value)}@${CLIENT_LOGIN_DOMAIN}`;
-}
-
 function LoginPage() {
   const navigate = useNavigate();
-  const { role, user, loading } = useAuth();
+  const { role, user, loading, refresh } = useAuth();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -32,18 +26,15 @@ function LoginPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const authEmail = toAuthEmail(identifier);
-    if (!authEmail || authEmail.startsWith(`@${CLIENT_LOGIN_DOMAIN}`)) {
-      toast.error("Ingresa un usuario o correo válido");
-      return;
-    }
     setSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: authEmail, password });
-    setSubmitting(false);
-    if (error) {
-      // Security: Use generic message to prevent email enumeration
-      toast.error("Usuario o contraseña incorrectos");
+    try {
+      await login({ data: { identifier, password } });
+      await refresh();
+    } catch (error) {
+      toast.error(friendlyError(error));
       return;
+    } finally {
+      setSubmitting(false);
     }
     toast.success("Bienvenido");
   };
@@ -68,13 +59,8 @@ function LoginPage() {
               <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
                 className="h-12 w-full rounded-md border border-border bg-input/30 px-3 text-base outline-none focus:border-gold" />
             </div>
-            <div className="text-right">
-              <Link to="/forgot-password" className="text-xs text-muted-foreground hover:text-gold">
-                ¿Olvidaste tu contraseña?
-              </Link>
-            </div>
             <p className="text-xs text-muted-foreground">
-              Si tu cuenta fue creada por tu entrenador y no usa un correo real, pide el restablecimiento directamente en administración.
+              ¿Olvidaste tu contraseña? Pídele una nueva a tu preparador o al dueño de Ragnarok Fit.
             </p>
             <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
               {submitting ? "Ingresando..." : "Ingresar"}

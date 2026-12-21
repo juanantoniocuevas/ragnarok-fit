@@ -1,13 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { adminCreateClient, adminListManagedClients, adminSetClientStatus, ownerAssignClient, ownerListTrainers } from "@/lib/admin-clients.functions";
 import { displayLoginIdentifier, friendlyError, normalizeUsername } from "@/lib/client-login";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/admin/clients")({ component: Clients });
+export const Route = createFileRoute("/admin/clients/")({ component: Clients });
 
 function Clients() {
   const { user, isOwner } = useAuth();
@@ -56,13 +55,6 @@ function Clients() {
   useEffect(() => {
     if (!user?.id) return;
     load();
-    const ch = supabase
-      .channel("admin-clients")
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "user_roles" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "trainer_clients" }, load)
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
   }, [user?.id]);
 
   const toggleStatus = async (r: any) => {

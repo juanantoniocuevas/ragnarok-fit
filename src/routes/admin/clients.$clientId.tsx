@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { displayLoginIdentifier as displayUser, friendlyError } from "@/lib/client-login";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { supabase } from "@/integrations/supabase/client";
+import { addRecommendation, deleteRecommendation, getClientData, updateRecommendation } from "@/lib/api/data.functions";
+import { MeasurementForm, PhysicalProfileForm } from "@/components/EvaluationForms";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import { GOAL_LABEL, autoRecommendations } from "@/lib/health-recommendations";
@@ -12,7 +13,7 @@ import {
   adminUpdateClient,
   adminResetClientPassword,
   adminSetClientStatus,
-  adminGetClientAuthInfo,
+  ownerDeleteClient,
 } from "@/lib/admin-clients.functions";
 
 export const Route = createFileRoute("/admin/clients/$clientId")({ component: ClientDetail });
@@ -22,12 +23,13 @@ const displayLoginIdentifier = (email: string | null | undefined) => displayUser
 
 function ClientDetail() {
   const { clientId } = Route.useParams();
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
+  const navigate = useNavigate();
+  const deleteFn = useServerFn(ownerDeleteClient);
   const [profile, setProfile] = useState<any>(null);
   const [phys, setPhys] = useState<any>(null);
   const [measurements, setMeasurements] = useState<any[]>([]);
   const [recs, setRecs] = useState<any[]>([]);
-  const [authInfo, setAuthInfo] = useState<{ last_sign_in_at: string | null } | null>(null);
   const [content, setContent] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -38,36 +40,26 @@ function ClientDetail() {
   const updateFn = useServerFn(adminUpdateClient);
   const resetPwFn = useServerFn(adminResetClientPassword);
   const setStatusFn = useServerFn(adminSetClientStatus);
-  const authInfoFn = useServerFn(adminGetClientAuthInfo);
 
   const load = async () => {
-    const [p, ph, m, r] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", clientId).maybeSingle(),
-      supabase.from("physical_profiles").select("*").eq("user_id", clientId).maybeSingle(),
-      supabase.from("measurements").select("*").eq("user_id", clientId).is("deleted_at", null).order("created_at"),
-      supabase.from("recommendations").select("*").eq("client_id", clientId).is("deleted_at", null).order("created_at", { ascending: false }),
-    ]);
-    setProfile(p.data); setPhys(ph.data); setMeasurements(m.data ?? []); setRecs(r.data ?? []);
-    setLoading(false);
+    try {
+      const data = await getClientData({ data: { clientId } });
+      setProfile(data.profile); setPhys(data.phys); setMeasurements(data.measurements); setRecs(data.recs);
+    } catch (e: any) {
+      toast.error(friendlyError(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     load();
-    authInfoFn({ data: { clientId } }).then(setAuthInfo).catch(() => {});
-    const ch = supabase
-      .channel(`client-${clientId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${clientId}` }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "physical_profiles", filter: `user_id=eq.${clientId}` }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "measurements", filter: `user_id=eq.${clientId}` }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "recommendations", filter: `client_id=eq.${clientId}` }, load)
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
 
   const latest = measurements[measurements.length - 1];
   const prev = measurements[measurements.length - 2];
-  const autoRecs = useMemo(() => latest ? autoRecommendations(latest, prev) : [], [latest, prev]);
+  const autoRecs = useMemo(() => latest ? autoRecommendations(latest, prev, phys?.age) : [], [latest, prev, phys]);
 
   const buildSeries = (key: string) =>
     measurements.map((m) => ({
@@ -79,26 +71,35 @@ function ClientDetail() {
     e.preventDefault();
     if (!user || !content.trim()) return;
     setSaving(true);
-    if (editingId) {
-      const { error } = await supabase.from("recommendations").update({ content: content.trim() }).eq("id", editingId);
+    try {
+      if (editingId) await updateRecommendation({ data: { id: editingId, content } });
+      else await addRecommendation({ data: { clientId, content } });
+      toast.success(editingId ? "Recomendación actualizada" : "Recomendación enviada");
+      setContent(""); setEditingId(null); load();
+    } catch (e: any) {
+      toast.error(friendlyError(e));
+    } finally {
       setSaving(false);
-      if (error) return toast.error(error.message);
-      toast.success("Recomendación actualizada");
-    } else {
-      const { error } = await supabase.from("recommendations").insert({ client_id: clientId, admin_id: user.id, content: content.trim() });
-      setSaving(false);
-      if (error) return toast.error(error.message);
-      toast.success("Recomendación enviada");
     }
-    setContent(""); setEditingId(null); load();
   };
 
   const startEdit = (r: any) => { setContent(r.content); setEditingId(r.id); };
   const deleteRec = async (id: string) => {
     if (!confirm("¿Eliminar esta recomendación?")) return;
-    await supabase.from("recommendations").update({ deleted_at: new Date().toISOString() }).eq("id", id);
-    toast.success("Recomendación eliminada");
-    load();
+    try {
+      await deleteRecommendation({ data: { id } });
+      toast.success("Recomendación eliminada");
+      load();
+    } catch (e: any) { toast.error(friendlyError(e)); }
+  };
+
+  const removeClient = async () => {
+    if (!profile || !confirm(`¿Eliminar a ${profile.full_name} y TODOS sus datos? No se puede deshacer.`)) return;
+    try {
+      await deleteFn({ data: { clientId } });
+      toast.success("Cliente eliminado");
+      navigate({ to: "/admin/clients" });
+    } catch (e: any) { toast.error(friendlyError(e)); }
   };
 
   const toggleStatus = async () => {
@@ -124,9 +125,7 @@ function ClientDetail() {
       {/* SECCIÓN 1 — Resumen general */}
       <section className="surface-card p-6">
         <div className="flex flex-wrap items-start gap-6">
-          {profile.avatar_url ? (
-            <img src={profile.avatar_url} alt="" className="h-24 w-24 rounded-full object-cover" />
-          ) : (
+          {(
             <div className="flex h-24 w-24 items-center justify-center rounded-full bg-background text-3xl font-display text-gold">
               {profile.full_name?.[0]?.toUpperCase() ?? "?"}
             </div>
@@ -147,6 +146,7 @@ function ClientDetail() {
             <button onClick={toggleStatus} className="btn-secondary text-sm">
               {profile.status === "disabled" ? "Reactivar" : "Deshabilitar"}
             </button>
+            {isOwner && <button onClick={removeClient} className="btn-secondary text-sm">Eliminar definitivamente</button>}
           </div>
         </div>
 
@@ -158,7 +158,7 @@ function ClientDetail() {
           <Info label="Objetivo" value={GOAL_LABEL[phys?.goal] ?? "—"} />
           <Info label="IMC" value={latest ? (calcIMC(latest.weight_kg, latest.height_cm) ?? "—") : "—"} />
           <Info label="Cuenta creada" value={new Date(profile.created_at).toLocaleDateString("es-CL")} />
-          <Info label="Último acceso" value={authInfo?.last_sign_in_at ? new Date(authInfo.last_sign_in_at).toLocaleString("es-CL") : "—"} />
+          <Info label="Último acceso" value={profile.last_sign_in_at ? new Date(profile.last_sign_in_at).toLocaleString("es-CL") : "—"} />
         </dl>
       </section>
 
@@ -190,6 +190,13 @@ function ClientDetail() {
         />
       )}
 
+      <section className="space-y-4">
+        <h2 className="font-display text-2xl">Perfil físico</h2>
+        <PhysicalProfileForm clientId={clientId} phys={phys} onSaved={load} />
+        <h2 className="pt-4 font-display text-2xl">Nueva evaluación</h2>
+        <MeasurementForm clientId={clientId} height={phys?.height_cm} onSaved={load} />
+      </section>
+
       {/* SECCIÓN 2 — Progreso */}
       <section>
         <h2 className="mb-4 font-display text-2xl">Progreso</h2>
@@ -219,6 +226,7 @@ function ClientDetail() {
         {latest && (
           <div className="surface-card mt-6 p-6">
             <h3 className="mb-3 font-display text-lg">Recomendaciones automáticas del sistema</h3>
+            {autoRecs.length === 0 && <p className="text-sm text-muted-foreground">Solo se muestran para mayores de 18 años con la edad registrada.</p>}
             <ul className="list-disc space-y-2 pl-5 text-sm">{autoRecs.map((r, i) => <li key={i}>{r}</li>)}</ul>
           </div>
         )}
@@ -271,7 +279,7 @@ function ClientDetail() {
             <li key={r.id} className="py-4">
               <div className="flex justify-between gap-3 text-xs text-muted-foreground">
                 <span>{new Date(r.created_at).toLocaleString("es-CL")}</span>
-                {r.admin_id === user?.id && (
+                {(isOwner || r.admin_id === user?.id) && (
                   <div className="flex gap-3">
                     <button onClick={() => startEdit(r)} className="hover:text-gold">Editar</button>
                     <button onClick={() => deleteRec(r.id)} className="hover:text-destructive">Eliminar</button>

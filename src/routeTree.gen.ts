@@ -13,11 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as DashboardRouteRouteImport } from './routes/dashboard/route'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as InstalarRouteImport } from './routes/instalar'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminClientsRouteImport } from './routes/admin/clients'
+import { Route as AdminAccountRouteImport } from './routes/admin/account'
 import { Route as AdminPhotoRouteImport } from './routes/admin/photo'
 import { Route as AdminRecommendationsRouteImport } from './routes/admin/recommendations'
 import { Route as AdminTrainersRouteImport } from './routes/admin/trainers'
@@ -28,6 +28,7 @@ import { Route as DashboardPhysicalProfileRouteImport } from './routes/dashboard
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardProgressRouteImport } from './routes/dashboard/progress'
 import { Route as DashboardRecommendationsRouteImport } from './routes/dashboard/recommendations'
+import { Route as AdminClientsIndexRouteImport } from './routes/admin/clients.index'
 import { Route as AdminClientsClientIdRouteImport } from './routes/admin/clients.$clientId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -50,14 +51,14 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InstalarRoute = InstalarRouteImport.update({
+  id: '/instalar',
+  path: '/instalar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -70,9 +71,9 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
-const AdminClientsRoute = AdminClientsRouteImport.update({
-  id: '/clients',
-  path: '/clients',
+const AdminAccountRoute = AdminAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminPhotoRoute = AdminPhotoRouteImport.update({
@@ -127,10 +128,15 @@ const DashboardRecommendationsRoute =
     path: '/recommendations',
     getParentRoute: () => DashboardRouteRoute,
   } as any)
+const AdminClientsIndexRoute = AdminClientsIndexRouteImport.update({
+  id: '/clients/',
+  path: '/clients/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminClientsClientIdRoute = AdminClientsClientIdRouteImport.update({
-  id: '/$clientId',
-  path: '/$clientId',
-  getParentRoute: () => AdminClientsRoute,
+  id: '/clients/$clientId',
+  path: '/clients/$clientId',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -138,10 +144,10 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteRouteWithChildren
   '/dashboard': typeof DashboardRouteRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
+  '/instalar': typeof InstalarRoute
   '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
-  '/admin/clients': typeof AdminClientsRouteWithChildren
+  '/admin/account': typeof AdminAccountRoute
   '/admin/photo': typeof AdminPhotoRoute
   '/admin/recommendations': typeof AdminRecommendationsRoute
   '/admin/trainers': typeof AdminTrainersRoute
@@ -154,14 +160,15 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
+  '/admin/clients/': typeof AdminClientsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/instalar': typeof InstalarRoute
   '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
-  '/admin/clients': typeof AdminClientsRouteWithChildren
+  '/admin/account': typeof AdminAccountRoute
   '/admin/photo': typeof AdminPhotoRoute
   '/admin/recommendations': typeof AdminRecommendationsRoute
   '/admin/trainers': typeof AdminTrainersRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/dashboard': typeof DashboardIndexRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
+  '/admin/clients': typeof AdminClientsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -181,10 +189,10 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/dashboard': typeof DashboardRouteRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
+  '/instalar': typeof InstalarRoute
   '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
-  '/admin/clients': typeof AdminClientsRouteWithChildren
+  '/admin/account': typeof AdminAccountRoute
   '/admin/photo': typeof AdminPhotoRoute
   '/admin/recommendations': typeof AdminRecommendationsRoute
   '/admin/trainers': typeof AdminTrainersRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/admin/clients/$clientId': typeof AdminClientsClientIdRoute
+  '/admin/clients/': typeof AdminClientsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -205,10 +214,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/forgot-password'
+    | '/instalar'
     | '/login'
-    | '/reset-password'
     | '/signup'
-    | '/admin/clients'
+    | '/admin/account'
     | '/admin/photo'
     | '/admin/recommendations'
     | '/admin/trainers'
@@ -221,14 +230,15 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/dashboard/'
     | '/admin/clients/$clientId'
+    | '/admin/clients/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/forgot-password'
+    | '/instalar'
     | '/login'
-    | '/reset-password'
     | '/signup'
-    | '/admin/clients'
+    | '/admin/account'
     | '/admin/photo'
     | '/admin/recommendations'
     | '/admin/trainers'
@@ -241,16 +251,17 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/admin/clients/$clientId'
+    | '/admin/clients'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/dashboard'
     | '/forgot-password'
+    | '/instalar'
     | '/login'
-    | '/reset-password'
     | '/signup'
-    | '/admin/clients'
+    | '/admin/account'
     | '/admin/photo'
     | '/admin/recommendations'
     | '/admin/trainers'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/dashboard/'
     | '/admin/clients/$clientId'
+    | '/admin/clients/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -270,8 +282,8 @@ export interface RootRouteChildren {
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   DashboardRouteRoute: typeof DashboardRouteRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  InstalarRoute: typeof InstalarRoute
   LoginRoute: typeof LoginRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
 }
 
@@ -305,18 +317,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/instalar': {
+      id: '/instalar'
+      path: '/instalar'
+      fullPath: '/instalar'
+      preLoaderRoute: typeof InstalarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -333,11 +345,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
-    '/admin/clients': {
-      id: '/admin/clients'
-      path: '/clients'
-      fullPath: '/admin/clients'
-      preLoaderRoute: typeof AdminClientsRouteImport
+    '/admin/account': {
+      id: '/admin/account'
+      path: '/account'
+      fullPath: '/admin/account'
+      preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/photo': {
@@ -410,42 +422,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRecommendationsRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/admin/clients/': {
+      id: '/admin/clients/'
+      path: '/clients'
+      fullPath: '/admin/clients/'
+      preLoaderRoute: typeof AdminClientsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/clients/$clientId': {
       id: '/admin/clients/$clientId'
-      path: '/$clientId'
+      path: '/clients/$clientId'
       fullPath: '/admin/clients/$clientId'
       preLoaderRoute: typeof AdminClientsClientIdRouteImport
-      parentRoute: typeof AdminClientsRoute
+      parentRoute: typeof AdminRouteRoute
     }
   }
 }
 
-interface AdminClientsRouteChildren {
-  AdminClientsClientIdRoute: typeof AdminClientsClientIdRoute
-}
-
-const AdminClientsRouteChildren: AdminClientsRouteChildren = {
-  AdminClientsClientIdRoute: AdminClientsClientIdRoute,
-}
-
-const AdminClientsRouteWithChildren = AdminClientsRoute._addFileChildren(
-  AdminClientsRouteChildren,
-)
-
 interface AdminRouteRouteChildren {
-  AdminClientsRoute: typeof AdminClientsRouteWithChildren
+  AdminAccountRoute: typeof AdminAccountRoute
   AdminPhotoRoute: typeof AdminPhotoRoute
   AdminRecommendationsRoute: typeof AdminRecommendationsRoute
   AdminTrainersRoute: typeof AdminTrainersRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminClientsClientIdRoute: typeof AdminClientsClientIdRoute
+  AdminClientsIndexRoute: typeof AdminClientsIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
-  AdminClientsRoute: AdminClientsRouteWithChildren,
+  AdminAccountRoute: AdminAccountRoute,
   AdminPhotoRoute: AdminPhotoRoute,
   AdminRecommendationsRoute: AdminRecommendationsRoute,
   AdminTrainersRoute: AdminTrainersRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminClientsClientIdRoute: AdminClientsClientIdRoute,
+  AdminClientsIndexRoute: AdminClientsIndexRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
@@ -481,8 +492,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRouteRoute: AdminRouteRouteWithChildren,
   DashboardRouteRoute: DashboardRouteRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  InstalarRoute: InstalarRoute,
   LoginRoute: LoginRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
 }
 export const routeTree = rootRouteImport

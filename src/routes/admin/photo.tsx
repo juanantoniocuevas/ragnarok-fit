@@ -1,10 +1,10 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { uploadCoachPhoto } from "@/lib/api/data.functions";
+import { friendlyError } from "@/lib/client-login";
 import { useAuth } from "@/lib/auth-context";
 import { CoachAvatar } from "@/components/CoachAvatar";
-import { COACH_PHOTO_PATH, PHOTO_BUCKET } from "@/lib/coach-photo";
 
 export const Route = createFileRoute("/admin/photo")({ component: PhotoPage });
 
@@ -45,14 +45,17 @@ function PhotoPage() {
       } catch {
         throw new Error("No se pudo leer la imagen. Usa un archivo JPG o PNG.");
       }
-      const { error } = await supabase.storage
-        .from(PHOTO_BUCKET)
-        .upload(COACH_PHOTO_PATH, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
-      if (error) throw error;
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(new Error("No se pudo leer la imagen"));
+        reader.readAsDataURL(blob);
+      });
+      await uploadCoachPhoto({ data: { base64 } });
       setVersion(Date.now());
       toast.success("Foto actualizada");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo subir la foto");
+      toast.error(friendlyError(err));
     } finally {
       setBusy(false);
       input.value = "";

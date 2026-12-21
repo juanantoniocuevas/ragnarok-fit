@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getClientData } from "@/lib/api/data.functions";
 import { useAuth } from "@/lib/auth-context";
 import { autoRecommendations } from "@/lib/health-recommendations";
 
@@ -10,18 +10,16 @@ function Recs() {
   const { user } = useAuth();
   const [rows, setRows] = useState<any[]>([]);
   const [measurements, setMeasurements] = useState<any[]>([]);
+  const [age, setAge] = useState<number | null>(null);
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([
-      supabase.from("recommendations").select("*").eq("client_id", user.id).is("deleted_at", null).order("created_at", { ascending: false }),
-      supabase.from("measurements").select("*").eq("user_id", user.id).is("deleted_at", null).order("created_at"),
-    ]).then(([r, m]) => { setRows(r.data ?? []); setMeasurements(m.data ?? []); });
+    getClientData({ data: { clientId: user.id } }).then((d) => { setRows(d.recs); setMeasurements(d.measurements); setAge(d.phys?.age ?? null); });
   }, [user]);
 
   const latest = measurements[measurements.length - 1];
   const prev = measurements[measurements.length - 2];
-  const auto = useMemo(() => latest ? autoRecommendations(latest, prev) : [], [latest, prev]);
+  const auto = useMemo(() => latest ? autoRecommendations(latest, prev, age) : [], [latest, prev, age]);
 
   return (
     <div className="space-y-8">
@@ -30,7 +28,7 @@ function Recs() {
       <section>
         <h2 className="mb-3 font-display text-xl">Automáticas del sistema</h2>
         {auto.length === 0 ? (
-          <p className="surface-card p-6 text-muted-foreground">Registra al menos una medición para ver recomendaciones automáticas.</p>
+          <p className="surface-card p-6 text-muted-foreground">Sin recomendaciones automáticas. Se muestran a mayores de 18 años con perfil físico y al menos una medición.</p>
         ) : (
           <ul className="surface-card list-disc space-y-2 p-6 pl-10 text-sm">{auto.map((r, i) => <li key={i}>{r}</li>)}</ul>
         )}

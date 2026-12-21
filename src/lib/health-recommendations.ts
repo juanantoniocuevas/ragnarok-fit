@@ -6,7 +6,9 @@ export interface MeasurementLite {
   created_at: string;
 }
 
-export function autoRecommendations(latest: MeasurementLite, prev?: MeasurementLite | null): string[] {
+export function autoRecommendations(latest: MeasurementLite, prev?: MeasurementLite | null, age?: number | null): string[] {
+  // Los rangos de IMC son de adultos: a menores (o sin edad registrada) no se les aplican.
+  if (!age || age < 18) return [];
   const recs: string[] = [];
   const imc = calcIMC(latest.weight_kg, latest.height_cm);
   if (imc !== null) {

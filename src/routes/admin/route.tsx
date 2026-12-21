@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Users, MessageSquare, LogOut, ShieldCheck, Camera } from "lucide-react";
+import { Users, MessageSquare, LogOut, ShieldCheck, Camera, UserCircle } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({ ssr: false, component: AdminLayout });
 
@@ -33,6 +33,7 @@ function AdminLayout() {
           { to: "/admin/photo", label: "Mi foto", icon: Camera },
         ]
       : []),
+    { to: "/admin/account", label: "Mi cuenta", icon: UserCircle },
   ];
 
   return (

@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { exec, many, one, now } from "@/lib/server/db.server";
+import * as auth from "@/lib/server/auth.server";
 import { CLIENT_LOGIN_DOMAIN, normalizeUsername } from "@/lib/client-login";
 
 // Permisos:
 //  - Dueño (owner): gestiona a todos los clientes y a los preparadores.
 //  - Preparador (trainer): gestiona solo a los clientes que tiene asignados.
-// Toda acción se verifica aquí en el servidor, además de las reglas de la base de datos.
+// Toda acción se verifica aquí en el servidor.
 
 const usernameSchema = z
   .string()
@@ -30,317 +31,162 @@ function buildClientLoginEmail(username: string): string {
   return `${normalizeUsername(username)}@${CLIENT_LOGIN_DOMAIN}`;
 }
 
-async function admin() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
+const id = z.string().uuid();
+
+async function insertUser(u: { email: string; password: string; role: "trainer" | "client"; fullName: string; phone?: string; trainerId?: string }, duplicated: string) {
+  if (await one("SELECT 1 FROM users WHERE email = ?", u.email)) throw new Error(duplicated);
+  const newId = crypto.randomUUID();
+  await exec(
+    "INSERT INTO users (id, email, password_hash, role, full_name, phone, trainer_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    newId, u.email, await auth.hashPassword(u.password.trim()), u.role, u.fullName, u.phone ?? null, u.trainerId ?? null, now(),
+  );
+  return newId;
 }
 
-async function rolesOf(userId: string): Promise<string[]> {
-  const db = await admin();
-  const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => r.role as string);
+// Un preparador activo, o el dueño.
+async function assertActiveStaff(trainerId: string) {
+  const t = await one("SELECT 1 FROM users WHERE id = ? AND role IN ('trainer','owner') AND status = 'active'", trainerId);
+  if (!t) throw new Error("El preparador elegido no existe o está desactivado");
 }
 
-// Verifica que quien llama sea parte del personal y dice si es el dueño.
-async function assertStaff(userId: string): Promise<{ isOwner: boolean }> {
-  const roles = await rolesOf(userId);
-  if (!roles.includes("trainer") && !roles.includes("owner")) {
-    throw new Error("Forbidden: solo administradores");
-  }
-  return { isOwner: roles.includes("owner") };
+async function assertIsTrainer(trainerId: string, actorId: string) {
+  const t = await one<{ role: string }>("SELECT role FROM users WHERE id = ?", trainerId);
+  if (t?.role === "owner" && trainerId === actorId) return t.role;
+  if (t?.role !== "trainer") throw new Error("Ese usuario no es preparador");
+  return t.role;
 }
 
-async function assertOwner(userId: string) {
-  const { isOwner } = await assertStaff(userId);
-  if (!isOwner) throw new Error("Forbidden: solo el dueño puede hacer esto");
+async function setPassword(userId: string, password: string, keepSession: boolean) {
+  await exec("UPDATE users SET password_hash = ? WHERE id = ?", await auth.hashPassword(password.trim()), userId);
+  await exec("DELETE FROM sessions WHERE user_id = ?", userId);
+  if (keepSession) await auth.createSession(userId);
 }
 
-// Verifica que quien llama pueda gestionar a ese cliente (dueño o su preparador).
-async function assertCanManage(actorId: string, clientId: string) {
-  const db = await admin();
-  const { data, error } = await db.rpc("can_manage_client", { _actor: actorId, _client: clientId });
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("Forbidden: este cliente no está a tu cargo");
+async function setStatus(userId: string, status: "active" | "disabled") {
+  await exec("UPDATE users SET status = ? WHERE id = ?", status, userId);
+  if (status === "disabled") await exec("DELETE FROM sessions WHERE user_id = ?", userId);
 }
-
-// Verifica que el destino sea un preparador activo (no el dueño desactivado, no un cliente).
-async function assertActiveTrainer(trainerId: string) {
-  const db = await admin();
-  const roles = await rolesOf(trainerId);
-  if (!roles.includes("trainer")) throw new Error("El preparador elegido no existe");
-  const { data: p, error } = await db
-    .from("profiles")
-    .select("status, disabled_at")
-    .eq("id", trainerId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (p?.status === "disabled" || p?.disabled_at) throw new Error("El preparador elegido está desactivado");
-}
-
-// Deja al cliente asignado solo a un preparador.
-async function assignClientTo(clientId: string, trainerId: string, requestedBy: string) {
-  const db = await admin();
-  const { error: delError } = await db.from("trainer_clients").delete().eq("client_id", clientId);
-  if (delError) throw new Error(delError.message);
-  const { error } = await db.from("trainer_clients").insert({
-    trainer_id: trainerId,
-    client_id: clientId,
-    requested_by: requestedBy,
-    accepted_at: new Date().toISOString(),
-  });
-  if (error) throw new Error(error.message);
-}
-
-async function rollbackCreatedUser(userId: string) {
-  const db = await admin();
-  const { error } = await db.auth.admin.deleteUser(userId);
-  if (error) console.error("Error rolling back incomplete user creation:", error);
-}
-
-const banFor = (disabled: boolean) => ({ ban_duration: disabled ? "876000h" : "none" }) as any;
 
 // ------------------------------------------------------------------
 // Clientes
 // ------------------------------------------------------------------
 
 export const adminListManagedClients = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({}).parse(d ?? {}))
-  .handler(async ({ context }) => {
-    const { isOwner } = await assertStaff(context.userId);
-    const db = await admin();
-
-    let ids: string[];
-    if (isOwner) {
-      const { data, error } = await db.from("user_roles").select("user_id, role");
-      if (error) throw new Error(error.message);
-      const staff = new Set((data ?? []).filter((r: any) => r.role !== "client").map((r: any) => r.user_id));
-      ids = [...new Set((data ?? []).filter((r: any) => r.role === "client" && !staff.has(r.user_id)).map((r: any) => r.user_id as string))];
-    } else {
-      const { data, error } = await db
-        .from("trainer_clients")
-        .select("client_id")
-        .eq("trainer_id", context.userId)
-        .not("accepted_at", "is", null);
-      if (error) throw new Error(error.message);
-      ids = (data ?? []).map((row: any) => row.client_id);
-    }
-    if (ids.length === 0) return [];
-
-    const { data: profiles, error: profilesError } = await db
-      .from("profiles")
-      .select("id, full_name, email, status, created_at")
-      .in("id", ids)
-      .order("full_name");
-    if (profilesError) throw new Error(profilesError.message);
-
-    // Preparador a cargo de cada cliente
-    const { data: links, error: linksError } = await db
-      .from("trainer_clients")
-      .select("client_id, trainer_id")
-      .in("client_id", ids)
-      .not("accepted_at", "is", null);
-    if (linksError) throw new Error(linksError.message);
-    const trainerIds = [...new Set((links ?? []).map((l: any) => l.trainer_id as string))];
-    const { data: trainers } = trainerIds.length
-      ? await db.from("profiles").select("id, full_name").in("id", trainerIds)
-      : { data: [] as any[] };
-    const trainerName = new Map((trainers ?? []).map((t: any) => [t.id, t.full_name]));
-    const trainerOf = new Map((links ?? []).map((l: any) => [l.client_id, l.trainer_id]));
-
-    return (profiles ?? []).map((p: any) => {
-      const tid = trainerOf.get(p.id) ?? null;
-      return { ...p, trainer_id: tid, trainer_name: tid ? trainerName.get(tid) ?? null : null };
-    });
+  .handler(async () => {
+    const actor = await auth.requireStaff();
+    const sql = `SELECT u.id, u.full_name, u.email, u.status, u.created_at, u.trainer_id, t.full_name AS trainer_name
+                 FROM users u LEFT JOIN users t ON t.id = u.trainer_id WHERE u.role = 'client'`;
+    const rows = actor.role === "owner"
+      ? await many(`${sql} ORDER BY u.full_name`)
+      : await many(`${sql} AND u.trainer_id = ? ORDER BY u.full_name`, actor.id);
+    return rows as any[];
   });
 
 export const adminCreateClient = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { username: string; fullName: string; phone?: string; password: string; trainerId?: string }) =>
     z.object({
       username: usernameSchema,
       fullName: fullNameSchema,
       phone: z.string().trim().max(30).optional(),
       password: passwordSchema,
-      trainerId: z.string().uuid().optional(),
+      trainerId: id.optional(),
     }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { isOwner } = await assertStaff(context.userId);
+  .handler(async ({ data }) => {
+    const actor = await auth.requireStaff();
     // Un preparador siempre crea clientes para sí mismo; el dueño puede elegir preparador.
-    const trainerId = isOwner && data.trainerId ? data.trainerId : context.userId;
-    if (trainerId !== context.userId) await assertActiveTrainer(trainerId);
-
-    const db = await admin();
+    const trainerId = actor.role === "owner" && data.trainerId ? data.trainerId : actor.id;
+    await assertActiveStaff(trainerId);
     const username = normalizeUsername(data.username);
-    const loginEmail = buildClientLoginEmail(username);
-    const { data: created, error } = await db.auth.admin.createUser({
-      email: loginEmail,
-      password: data.password.trim(),
-      email_confirm: true,
-      user_metadata: { full_name: data.fullName, phone: data.phone, username },
-    });
-    if (error) {
-      if (/already|registered|exists/i.test(error.message)) throw new Error("Ese usuario ya existe. Elige otro.");
-      throw new Error(error.message);
-    }
-    const uid = created.user!.id;
-    try {
-      const { error: profileError } = await db.from("profiles").upsert(
-        { id: uid, full_name: data.fullName, email: loginEmail, phone: data.phone ?? null },
-        { onConflict: "id" },
-      );
-      if (profileError) throw new Error(profileError.message);
-      const { error: roleError } = await db
-        .from("user_roles")
-        .upsert({ user_id: uid, role: "client" }, { onConflict: "user_id,role" });
-      if (roleError) throw new Error(roleError.message);
-      await assignClientTo(uid, trainerId, context.userId);
-    } catch (e) {
-      await rollbackCreatedUser(uid);
-      throw e;
-    }
-    return { id: uid, message: `Cliente creado exitosamente. Usuario: ${username}` };
+    const newId = await insertUser(
+      { email: buildClientLoginEmail(username), password: data.password, role: "client", fullName: data.fullName, phone: data.phone, trainerId },
+      "Ese usuario ya existe. Elige otro.",
+    );
+    return { id: newId, message: `Cliente creado exitosamente. Usuario: ${username}` };
   });
 
 export const adminUpdateClient = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { clientId: string; fullName?: string; username?: string; phone?: string | null }) =>
     z.object({
-      clientId: z.string().uuid(),
+      clientId: id,
       fullName: fullNameSchema.optional(),
       username: usernameSchema.optional(),
       phone: z.string().trim().max(30).nullable().optional(),
     }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    await assertStaff(context.userId);
-    await assertCanManage(context.userId, data.clientId);
-    const db = await admin();
-    // Primero el acceso (puede fallar si el usuario ya existe), después el perfil.
-    if (data.username) {
-      const username = normalizeUsername(data.username);
-      const { error } = await db.auth.admin.updateUserById(data.clientId, {
-        email: buildClientLoginEmail(username),
-        user_metadata: { username },
-      });
-      if (error) {
-        if (/already|registered|exists/i.test(error.message)) throw new Error("Ese usuario ya existe. Elige otro.");
-        throw new Error(error.message);
+  .handler(async ({ data }) => {
+    const actor = await auth.requireStaff();
+    await auth.assertCanManage(actor, data.clientId);
+    if (data.username !== undefined) {
+      const email = buildClientLoginEmail(data.username);
+      if (await one("SELECT 1 FROM users WHERE email = ? AND id <> ?", email, data.clientId)) {
+        throw new Error("Ese usuario ya existe. Elige otro.");
       }
+      await exec("UPDATE users SET email = ? WHERE id = ?", email, data.clientId);
     }
-    const patch: any = {};
-    if (data.fullName !== undefined) patch.full_name = data.fullName;
-    if (data.phone !== undefined) patch.phone = data.phone;
-    if (data.username !== undefined) patch.email = buildClientLoginEmail(data.username);
-    if (Object.keys(patch).length > 0) {
-      const { error } = await db.from("profiles").update(patch).eq("id", data.clientId);
-      if (error) throw new Error(error.message);
-    }
+    if (data.fullName !== undefined) await exec("UPDATE users SET full_name = ? WHERE id = ?", data.fullName, data.clientId);
+    if (data.phone !== undefined) await exec("UPDATE users SET phone = ? WHERE id = ?", data.phone, data.clientId);
     return { ok: true };
   });
 
 export const adminResetClientPassword = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientId: string; password: string }) =>
-    z.object({ clientId: z.string().uuid(), password: passwordSchema }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertStaff(context.userId);
-    await assertCanManage(context.userId, data.clientId);
-    const db = await admin();
-    const { error } = await db.auth.admin.updateUserById(data.clientId, { password: data.password.trim() });
-    if (error) throw new Error(error.message);
+  .inputValidator((d: { clientId: string; password: string }) => z.object({ clientId: id, password: passwordSchema }).parse(d))
+  .handler(async ({ data }) => {
+    const actor = await auth.requireStaff();
+    await auth.assertCanManage(actor, data.clientId);
+    await setPassword(data.clientId, data.password, false);
     return { ok: true, message: "Contraseña actualizada correctamente." };
   });
 
 export const adminSetClientStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { clientId: string; status: "active" | "disabled" }) =>
-    z.object({ clientId: z.string().uuid(), status: z.enum(["active", "disabled"]) }).parse(d),
+    z.object({ clientId: id, status: z.enum(["active", "disabled"]) }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    await assertStaff(context.userId);
-    await assertCanManage(context.userId, data.clientId);
-    const db = await admin();
-    const disabled = data.status === "disabled";
-    const { error: e1 } = await db.from("profiles").update({
-      status: data.status,
-      disabled_at: disabled ? new Date().toISOString() : null,
-    }).eq("id", data.clientId);
-    if (e1) throw new Error(e1.message);
-    const { error: e2 } = await db.auth.admin.updateUserById(data.clientId, banFor(disabled));
-    if (e2) throw new Error(e2.message);
+  .handler(async ({ data }) => {
+    const actor = await auth.requireStaff();
+    await auth.assertCanManage(actor, data.clientId);
+    await setStatus(data.clientId, data.status);
     return { ok: true };
   });
 
-export const adminGetClientAuthInfo = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientId: string }) => z.object({ clientId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    await assertStaff(context.userId);
-    await assertCanManage(context.userId, data.clientId);
-    const db = await admin();
-    const { data: u, error } = await db.auth.admin.getUserById(data.clientId);
-    if (error) throw new Error(error.message);
-    return {
-      last_sign_in_at: u.user?.last_sign_in_at ?? null,
-      created_at: u.user?.created_at ?? null,
-      email: u.user?.email ?? null,
-    };
+// ------------------------------------------------------------------
+// Solo el dueño: preparadores, asignaciones y eliminación
+// ------------------------------------------------------------------
+
+// Borra al cliente y todos sus datos (por ejemplo, si la familia lo pide).
+export const ownerDeleteClient = createServerFn({ method: "POST" })
+  .inputValidator((d: { clientId: string }) => z.object({ clientId: id }).parse(d))
+  .handler(async ({ data }) => {
+    const actor = await auth.requireOwner();
+    await auth.assertCanManage(actor, data.clientId);
+    await exec("DELETE FROM users WHERE id = ? AND role = 'client'", data.clientId);
+    return { ok: true };
   });
 
-// ------------------------------------------------------------------
-// Solo el dueño: preparadores y asignaciones
-// ------------------------------------------------------------------
-
 export const ownerAssignClient = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientId: string; trainerId: string }) =>
-    z.object({ clientId: z.string().uuid(), trainerId: z.string().uuid() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertOwner(context.userId);
-    await assertCanManage(context.userId, data.clientId);
-    await assertActiveTrainer(data.trainerId);
-    await assignClientTo(data.clientId, data.trainerId, context.userId);
+  .inputValidator((d: { clientId: string; trainerId: string }) => z.object({ clientId: id, trainerId: id }).parse(d))
+  .handler(async ({ data }) => {
+    const actor = await auth.requireOwner();
+    await auth.assertCanManage(actor, data.clientId);
+    await assertActiveStaff(data.trainerId);
+    await exec("UPDATE users SET trainer_id = ? WHERE id = ?", data.trainerId, data.clientId);
     return { ok: true };
   });
 
 export const ownerListTrainers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({}).parse(d ?? {}))
-  .handler(async ({ context }) => {
-    await assertOwner(context.userId);
-    const db = await admin();
-    const { data: roles, error } = await db.from("user_roles").select("user_id, role").in("role", ["trainer", "owner"]);
-    if (error) throw new Error(error.message);
-    const owners = new Set((roles ?? []).filter((r: any) => r.role === "owner").map((r: any) => r.user_id));
-    const ids = [...new Set((roles ?? []).filter((r: any) => r.role === "trainer").map((r: any) => r.user_id as string))];
-    if (ids.length === 0) return [];
-    const { data: profiles, error: pErr } = await db
-      .from("profiles")
-      .select("id, full_name, email, status, created_at")
-      .in("id", ids)
-      .order("full_name");
-    if (pErr) throw new Error(pErr.message);
-    const { data: links } = await db
-      .from("trainer_clients")
-      .select("trainer_id")
-      .in("trainer_id", ids)
-      .not("accepted_at", "is", null);
-    const counts = new Map<string, number>();
-    for (const l of links ?? []) counts.set((l as any).trainer_id, (counts.get((l as any).trainer_id) ?? 0) + 1);
-    return (profiles ?? []).map((p: any) => ({
-      ...p,
-      is_owner: owners.has(p.id),
-      client_count: counts.get(p.id) ?? 0,
-    }));
+  .handler(async () => {
+    await auth.requireOwner();
+    const rows = await many<any>(
+      `SELECT u.id, u.full_name, u.email, u.status, u.created_at, u.role,
+              (SELECT count(*) FROM users c WHERE c.trainer_id = u.id AND c.role = 'client') AS client_count
+       FROM users u WHERE u.role IN ('trainer','owner') ORDER BY u.full_name`,
+    );
+    return rows.map((r) => ({ ...r, is_owner: r.role === "owner" }));
   });
 
 export const ownerCreateTrainer = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { email: string; fullName: string; password: string }) =>
     z.object({
       email: z.string().trim().toLowerCase().email("Correo inválido").max(200),
@@ -348,95 +194,40 @@ export const ownerCreateTrainer = createServerFn({ method: "POST" })
       password: passwordSchema,
     }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    await assertOwner(context.userId);
+  .handler(async ({ data }) => {
+    await auth.requireOwner();
     if (data.email.endsWith(`@${CLIENT_LOGIN_DOMAIN}`)) throw new Error("Usa un correo real para el preparador");
-    const db = await admin();
-    const { data: created, error } = await db.auth.admin.createUser({
-      email: data.email,
-      password: data.password.trim(),
-      email_confirm: true,
-      user_metadata: { full_name: data.fullName },
-    });
-    if (error) {
-      if (/already|registered|exists/i.test(error.message)) throw new Error("Ya existe una cuenta con ese correo.");
-      throw new Error(error.message);
-    }
-    const uid = created.user!.id;
-    try {
-      const { error: profileError } = await db.from("profiles").upsert(
-        { id: uid, full_name: data.fullName, email: data.email },
-        { onConflict: "id" },
-      );
-      if (profileError) throw new Error(profileError.message);
-      const { error: roleError } = await db
-        .from("user_roles")
-        .upsert({ user_id: uid, role: "trainer" }, { onConflict: "user_id,role" });
-      if (roleError) throw new Error(roleError.message);
-    } catch (e) {
-      await rollbackCreatedUser(uid);
-      throw e;
-    }
-    return { id: uid, message: `Preparador creado. Entra con ${data.email}` };
+    const newId = await insertUser({ ...data, role: "trainer" }, "Ya existe una cuenta con ese correo.");
+    return { id: newId, message: `Preparador creado. Entra con ${data.email}` };
   });
 
 export const ownerSetTrainerStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { trainerId: string; status: "active" | "disabled" }) =>
-    z.object({ trainerId: z.string().uuid(), status: z.enum(["active", "disabled"]) }).parse(d),
+    z.object({ trainerId: id, status: z.enum(["active", "disabled"]) }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    await assertOwner(context.userId);
-    const roles = await rolesOf(data.trainerId);
-    if (!roles.includes("trainer")) throw new Error("Ese usuario no es preparador");
-    if (roles.includes("owner")) throw new Error("No se puede desactivar la cuenta del dueño");
-    const db = await admin();
-    const disabled = data.status === "disabled";
-
+  .handler(async ({ data }) => {
+    const actor = await auth.requireOwner();
+    if (data.trainerId === actor.id) throw new Error("No se puede desactivar la cuenta del dueño");
+    await assertIsTrainer(data.trainerId, actor.id);
     let moved = 0;
-    if (disabled) {
+    if (data.status === "disabled") {
       // Sus clientes pasan al dueño para que no queden sin preparador.
-      const { data: links, error } = await db
-        .from("trainer_clients")
-        .select("client_id")
-        .eq("trainer_id", data.trainerId)
-        .not("accepted_at", "is", null);
-      if (error) throw new Error(error.message);
-      for (const l of links ?? []) {
-        await assignClientTo((l as any).client_id, context.userId, context.userId);
-        moved++;
-      }
+      moved = await exec("UPDATE users SET trainer_id = ? WHERE trainer_id = ? AND role = 'client'", actor.id, data.trainerId);
     }
-
-    const { error: e1 } = await db.from("profiles").update({
-      status: data.status,
-      disabled_at: disabled ? new Date().toISOString() : null,
-    }).eq("id", data.trainerId);
-    if (e1) throw new Error(e1.message);
-    const { error: e2 } = await db.auth.admin.updateUserById(data.trainerId, banFor(disabled));
-    if (e2) throw new Error(e2.message);
+    await setStatus(data.trainerId, data.status);
     return {
       ok: true,
-      message: disabled
+      message: data.status === "disabled"
         ? `Preparador desactivado. ${moved} cliente(s) pasaron a tu cargo.`
         : "Preparador reactivado. Asígnale clientes desde la lista de clientes.",
     };
   });
 
 export const ownerResetTrainerPassword = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { trainerId: string; password: string }) =>
-    z.object({ trainerId: z.string().uuid(), password: passwordSchema }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertOwner(context.userId);
-    const roles = await rolesOf(data.trainerId);
-    if (!roles.includes("trainer")) throw new Error("Ese usuario no es preparador");
-    if (roles.includes("owner") && data.trainerId !== context.userId) {
-      throw new Error("No se puede cambiar la contraseña de otro dueño");
-    }
-    const db = await admin();
-    const { error } = await db.auth.admin.updateUserById(data.trainerId, { password: data.password.trim() });
-    if (error) throw new Error(error.message);
+  .inputValidator((d: { trainerId: string; password: string }) => z.object({ trainerId: id, password: passwordSchema }).parse(d))
+  .handler(async ({ data }) => {
+    const actor = await auth.requireOwner();
+    await assertIsTrainer(data.trainerId, actor.id);
+    await setPassword(data.trainerId, data.password, data.trainerId === actor.id);
     return { ok: true, message: "Contraseña actualizada correctamente." };
   });

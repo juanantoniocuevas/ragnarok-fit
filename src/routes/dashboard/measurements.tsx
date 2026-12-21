@@ -1,65 +1,36 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { deleteMeasurement, getClientData } from "@/lib/api/data.functions";
+import { MeasurementForm } from "@/components/EvaluationForms";
+import { friendlyError } from "@/lib/client-login";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import { MEASUREMENT_FIELDS, calcIMC } from "@/lib/measurements";
 
 export const Route = createFileRoute("/dashboard/measurements")({ component: Measurements });
 
-type FormState = Record<string, string>;
-
-const initialForm = (): FormState =>
-  Object.fromEntries(MEASUREMENT_FIELDS.map((f) => [f.key, ""])) as FormState;
-
 function Measurements() {
   const { user } = useAuth();
   const [phys, setPhys] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
-  const [form, setForm] = useState<FormState>(initialForm());
-  const [saving, setSaving] = useState(false);
 
   const load = async () => {
     if (!user) return;
-    const [p, m] = await Promise.all([
-      supabase.from("physical_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-      supabase.from("measurements").select("*").eq("user_id", user.id).is("deleted_at", null).order("created_at", { ascending: false }),
-    ]);
-    setPhys(p.data);
-    setRows(m.data ?? []);
-    // Precarga estatura desde perfil físico si existe
-    setForm((prev) => ({ ...prev, height_cm: prev.height_cm || (p.data?.height_cm?.toString() ?? "") }));
+    const d = await getClientData({ data: { clientId: user.id } });
+    setPhys(d.phys);
+    setRows([...d.measurements].reverse());
   };
   useEffect(() => { load(); }, [user]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    setSaving(true);
-    const payload: any = { user_id: user.id };
-    for (const f of MEASUREMENT_FIELDS) {
-      payload[f.key] = form[f.key] ? Number(form[f.key]) : null;
-    }
-    const { error } = await supabase.from("measurements").insert(payload);
-    if (!error && form.height_cm) {
-      // Mantiene la estatura actualizada como dato del cliente
-      await supabase.from("physical_profiles").upsert(
-        { user_id: user.id, height_cm: Number(form.height_cm) },
-        { onConflict: "user_id" }
-      );
-    }
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("Evaluación registrada");
-    setForm(initialForm());
-    load();
-  };
-
   const softDelete = async (id: string) => {
     if (!confirm("¿Eliminar esta evaluación? Se conservará en el historial interno.")) return;
-    await supabase.from("measurements").update({ deleted_at: new Date().toISOString() }).eq("id", id);
-    toast.success("Evaluación eliminada");
-    load();
+    try {
+      await deleteMeasurement({ data: { id } });
+      toast.success("Evaluación eliminada");
+      load();
+    } catch (error) {
+      toast.error(friendlyError(error));
+    }
   };
 
   return (
@@ -75,24 +46,7 @@ function Measurements() {
         </div>
       )}
 
-      <form onSubmit={submit} className="surface-card grid gap-4 p-6 md:grid-cols-2">
-        {MEASUREMENT_FIELDS.map((f) => (
-          <Field key={f.key} label={`${f.label} (${f.unit})`}>
-            <input
-              required
-              type="number"
-              step="0.1"
-              min={f.min}
-              value={form[f.key]}
-              onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-              className="input"
-            />
-          </Field>
-        ))}
-        <div className="md:col-span-2">
-          <button disabled={saving} className="btn-primary w-full">{saving ? "Guardando..." : "Registrar evaluación"}</button>
-        </div>
-      </form>
+      {user && <MeasurementForm clientId={user.id} height={phys?.height_cm} onSaved={load} />}
 
       <div className="surface-card overflow-hidden">
         <h2 className="border-b border-border p-6 font-display text-xl">Historial</h2>
@@ -130,6 +84,3 @@ function Measurements() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block"><span className="mb-1 block text-sm font-medium">{label}</span>{children}</label>;
-}
