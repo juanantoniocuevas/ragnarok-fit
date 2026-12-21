@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { login } from "@/lib/api/auth.functions";
+import { getLoginSalt, login } from "@/lib/api/auth.functions";
+import { deriveKey } from "@/lib/password";
 import { useAuth } from "@/lib/auth-context";
 import { Logo } from "@/components/Logo";
 import { toast } from "sonner";
@@ -28,7 +29,8 @@ function LoginPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await login({ data: { identifier, password } });
+      const { salt } = await getLoginSalt({ data: { identifier } });
+      await login({ data: { identifier, key: await deriveKey(password, salt) } });
       await refresh();
     } catch (error) {
       toast.error(friendlyError(error));

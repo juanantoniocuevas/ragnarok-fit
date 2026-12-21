@@ -1,3 +1,4 @@
+import { newCredential } from "@/lib/password";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/client-login";
 import { useEffect, useState } from "react";
@@ -143,7 +144,7 @@ function CreateTrainerModal({ createFn, onClose, onCreated }: { createFn: any; o
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await createFn({ data: { fullName, email, password } });
+      const res = await createFn({ data: { fullName, email, credential: await newCredential(password) } });
       toast.success(res.message);
       onCreated();
     } catch (e: any) {
@@ -186,7 +187,7 @@ function ResetPasswordModal({ trainer, resetFn, onClose }: { trainer: any; reset
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await resetFn({ data: { trainerId: trainer.id, password } });
+      const res = await resetFn({ data: { trainerId: trainer.id, credential: await newCredential(password) } });
       toast.success(res.message);
       onClose();
     } catch (e: any) {

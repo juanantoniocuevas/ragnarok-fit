@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { changeOwnPassword } from "@/lib/api/auth.functions";
+import { changeOwnPassword, getLoginSalt } from "@/lib/api/auth.functions";
+import { useAuth } from "@/lib/auth-context";
+import { deriveKey, newCredential } from "@/lib/password";
 import { friendlyError } from "@/lib/client-login";
 
 export function ChangePassword() {
+  const { user } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -14,7 +17,8 @@ export function ChangePassword() {
     if (next !== repeat) return toast.error("Las contraseñas no coinciden");
     setSaving(true);
     try {
-      await changeOwnPassword({ data: { current, next } });
+      const { salt } = await getLoginSalt({ data: { identifier: user!.email } });
+      await changeOwnPassword({ data: { currentKey: await deriveKey(current, salt), next: await newCredential(next) } });
       toast.success("Contraseña actualizada");
       setCurrent(""); setNext(""); setRepeat("");
     } catch (error) {

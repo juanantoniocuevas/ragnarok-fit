@@ -1,3 +1,4 @@
+import { newCredential } from "@/lib/password";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -16,7 +17,8 @@ function Setup() {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await setupOwner({ data: form });
+      const { password, ...rest } = form;
+      const res = await setupOwner({ data: { ...rest, credential: await newCredential(password) } });
       toast.success(res.message);
       setForm({ code: "", fullName: "", email: "", password: "" });
     } catch (error) {

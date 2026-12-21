@@ -1,3 +1,4 @@
+import { newCredential } from "@/lib/password";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { displayLoginIdentifier as displayUser, friendlyError } from "@/lib/client-login";
 import { useEffect, useMemo, useState } from "react";
@@ -182,7 +183,7 @@ function ClientDetail() {
           onClose={() => setShowResetPassword(false)}
           onSave={async (password) => {
             try {
-              const res = await resetPwFn({ data: { clientId, password } });
+              const res = await resetPwFn({ data: { clientId, credential: await newCredential(password) } });
               toast.success(res.message);
               setShowResetPassword(false);
             } catch (e: any) { toast.error(friendlyError(e)); }

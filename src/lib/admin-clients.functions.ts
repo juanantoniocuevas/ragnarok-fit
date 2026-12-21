@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { exec, many, one, now } from "@/lib/server/db.server";
 import * as auth from "@/lib/server/auth.server";
+import { credentialSchema } from "@/lib/server/credential";
 import { CLIENT_LOGIN_DOMAIN, normalizeUsername } from "@/lib/client-login";
 
 // Permisos:
@@ -17,10 +18,6 @@ const usernameSchema = z
       .min(3, "El usuario debe tener al menos 3 letras o números")
       .max(40, "El usuario puede tener como máximo 40 caracteres"),
   );
-const passwordSchema = z
-  .string()
-  .min(8, "La contraseña debe tener al menos 8 caracteres")
-  .max(72, "La contraseña es demasiado larga");
 const fullNameSchema = z
   .string()
   .trim()
@@ -33,12 +30,12 @@ function buildClientLoginEmail(username: string): string {
 
 const id = z.string().uuid();
 
-async function insertUser(u: { email: string; password: string; role: "trainer" | "client"; fullName: string; phone?: string; trainerId?: string }, duplicated: string) {
+async function insertUser(u: { email: string; credential: { salt: string; key: string }; role: "trainer" | "client"; fullName: string; phone?: string; trainerId?: string }, duplicated: string) {
   if (await one("SELECT 1 FROM users WHERE email = ?", u.email)) throw new Error(duplicated);
   const newId = crypto.randomUUID();
   await exec(
     "INSERT INTO users (id, email, password_hash, role, full_name, phone, trainer_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
-    newId, u.email, await auth.hashPassword(u.password.trim()), u.role, u.fullName, u.phone ?? null, u.trainerId ?? null, now(),
+    newId, u.email, auth.storeCredential(u.credential), u.role, u.fullName, u.phone ?? null, u.trainerId ?? null, now(),
   );
   return newId;
 }
@@ -55,8 +52,8 @@ async function staffRole(userId: string) {
   return t.role;
 }
 
-async function setPassword(userId: string, password: string, keepSession: boolean) {
-  await exec("UPDATE users SET password_hash = ? WHERE id = ?", await auth.hashPassword(password.trim()), userId);
+async function setPassword(userId: string, credential: { salt: string; key: string }, keepSession: boolean) {
+  await exec("UPDATE users SET password_hash = ? WHERE id = ?", auth.storeCredential(credential), userId);
   await exec("DELETE FROM sessions WHERE user_id = ?", userId);
   if (keepSession) await auth.createSession(userId);
 }
@@ -83,12 +80,12 @@ export const adminListManagedClients = createServerFn({ method: "POST" })
   });
 
 export const adminCreateClient = createServerFn({ method: "POST" })
-  .inputValidator((d: { username: string; fullName: string; phone?: string; password: string; trainerId?: string }) =>
+  .inputValidator((d: { username: string; fullName: string; phone?: string; credential: { salt: string; key: string }; trainerId?: string }) =>
     z.object({
       username: usernameSchema,
       fullName: fullNameSchema,
       phone: z.string().trim().max(30).optional(),
-      password: passwordSchema,
+      credential: credentialSchema,
       trainerId: id.optional(),
     }).parse(d),
   )
@@ -99,7 +96,7 @@ export const adminCreateClient = createServerFn({ method: "POST" })
     await assertActiveStaff(trainerId);
     const username = normalizeUsername(data.username);
     const newId = await insertUser(
-      { email: buildClientLoginEmail(username), password: data.password, role: "client", fullName: data.fullName, phone: data.phone, trainerId },
+      { email: buildClientLoginEmail(username), credential: data.credential, role: "client", fullName: data.fullName, phone: data.phone, trainerId },
       "Ese usuario ya existe. Elige otro.",
     );
     return { id: newId, message: `Cliente creado exitosamente. Usuario: ${username}` };
@@ -130,11 +127,11 @@ export const adminUpdateClient = createServerFn({ method: "POST" })
   });
 
 export const adminResetClientPassword = createServerFn({ method: "POST" })
-  .inputValidator((d: { clientId: string; password: string }) => z.object({ clientId: id, password: passwordSchema }).parse(d))
+  .inputValidator((d: { clientId: string; credential: { salt: string; key: string } }) => z.object({ clientId: id, credential: credentialSchema }).parse(d))
   .handler(async ({ data }) => {
     const actor = await auth.requireStaff();
     await auth.assertCanManage(actor, data.clientId);
-    await setPassword(data.clientId, data.password, false);
+    await setPassword(data.clientId, data.credential, false);
     return { ok: true, message: "Contraseña actualizada correctamente." };
   });
 
@@ -186,11 +183,11 @@ export const ownerListTrainers = createServerFn({ method: "POST" })
   });
 
 export const ownerCreateTrainer = createServerFn({ method: "POST" })
-  .inputValidator((d: { email: string; fullName: string; password: string }) =>
+  .inputValidator((d: { email: string; fullName: string; credential: { salt: string; key: string } }) =>
     z.object({
       email: z.string().trim().toLowerCase().email("Correo inválido").max(200),
       fullName: fullNameSchema,
-      password: passwordSchema,
+      credential: credentialSchema,
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -224,13 +221,13 @@ export const ownerSetTrainerStatus = createServerFn({ method: "POST" })
   });
 
 export const ownerResetTrainerPassword = createServerFn({ method: "POST" })
-  .inputValidator((d: { trainerId: string; password: string }) => z.object({ trainerId: id, password: passwordSchema }).parse(d))
+  .inputValidator((d: { trainerId: string; credential: { salt: string; key: string } }) => z.object({ trainerId: id, credential: credentialSchema }).parse(d))
   .handler(async ({ data }) => {
     const actor = await auth.requireOwner();
     // La contraseña de otro dueño no se puede cambiar desde el panel.
     if ((await staffRole(data.trainerId)) === "owner" && data.trainerId !== actor.id) {
       throw new Error("No se puede cambiar la contraseña de otro dueño");
     }
-    await setPassword(data.trainerId, data.password, data.trainerId === actor.id);
+    await setPassword(data.trainerId, data.credential, data.trainerId === actor.id);
     return { ok: true, message: "Contraseña actualizada correctamente." };
   });

@@ -1,3 +1,4 @@
+import { newCredential } from "@/lib/password";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -161,7 +162,7 @@ function CreateClientModal({ onClose, onCreated, createFn, trainers, selfId }: {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await createFn({ data: { fullName, username, phone: phone || undefined, password, trainerId: trainers.length && trainerId ? trainerId : undefined } });
+      const res = await createFn({ data: { fullName, username, phone: phone || undefined, credential: await newCredential(password), trainerId: trainers.length && trainerId ? trainerId : undefined } });
       toast.success(res.message);
       onCreated();
     } catch (e: any) { toast.error(friendlyError(e)); }

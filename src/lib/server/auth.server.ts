@@ -1,37 +1,33 @@
-import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { getCookie, setCookie, deleteCookie, getRequestHeader, getRequestUrl } from "@tanstack/react-start/server";
-import { exec, one, now } from "./db.server";
+import { exec, one, now, bindings } from "./db.server";
 
 const COOKIE = "rf_session";
 const SESSION_DAYS = 14;
-// Parámetros de scrypt recomendados por OWASP para poca memoria (N=2^14, r=8, p=5).
-const N = 16384, R = 8, P = 5, KEYLEN = 32;
 
 export type Role = "owner" | "trainer" | "client";
 export type SessionUser = {
   id: string; email: string; role: Role; full_name: string; phone: string | null; created_at: string;
 };
 
-const derive = (password: string, salt: Buffer) =>
-  new Promise<Buffer>((resolve, reject) =>
-    scrypt(password, salt, KEYLEN, { N, r: R, p: P }, (err, key) => (err ? reject(err) : resolve(key as Buffer))),
-  );
-
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  return `scrypt$${salt.toString("base64")}$${(await derive(password, salt)).toString("base64")}`;
-}
-
-export async function verifyPassword(password: string, stored: string | null | undefined): Promise<boolean> {
-  const [, salt, hash] = (stored ?? "").split("$");
-  // Si el usuario no existe se calcula igual, para que la demora no lo delate.
-  const actual = await derive(password, salt ? Buffer.from(salt, "base64") : Buffer.alloc(16));
-  if (!hash) return false;
-  const expected = Buffer.from(hash, "base64");
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+
+// Se guarda "v1$sal$huella". La clave que llega ya viene derivada en el navegador
+// (ver lib/password.ts), por eso aquí basta una huella rápida.
+export const storeCredential = (c: { salt: string; key: string }) => `v1$${c.salt}$${sha(c.key)}`;
+
+export function verifyKey(key: string, stored: string | null | undefined): boolean {
+  const [, , hash] = (stored ?? "").split("$");
+  if (!hash) return false;
+  return timingSafeEqual(Buffer.from(hash), Buffer.from(sha(key)));
+}
+
+// Sal de una cuenta. Si no existe, se inventa una estable para no delatarlo.
+export function saltOf(email: string, stored: string | null | undefined): string {
+  const [, salt] = (stored ?? "").split("$");
+  const secret = bindings().SETUP_CODE ?? "ragnarok";
+  return salt || createHash("sha256").update(`${secret}|${email.toLowerCase()}`).digest().subarray(0, 16).toString("base64");
+}
 
 // Rechaza peticiones que vengan de otro sitio web.
 export function assertSameOrigin() {
