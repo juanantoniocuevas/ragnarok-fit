@@ -58,7 +58,7 @@ export const changeOwnPassword = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Primera cuenta (dueño) y recuperación de su contraseña. Exige el código de
+// Cuentas de dueño y recuperación de su contraseña. Exige el código de
 // instalación que se guarda como secreto en Cloudflare.
 export const setupOwner = createServerFn({ method: "POST" })
   .inputValidator((d: { code: string; email: string; fullName: string; password: string }) =>
@@ -80,11 +80,12 @@ export const setupOwner = createServerFn({ method: "POST" })
       throw new Error("Código de instalación incorrecto");
     }
     const hash = await auth.hashPassword(data.password.trim());
-    const owner = await one<{ id: string; email: string }>("SELECT id, email FROM users WHERE role = 'owner'");
-    if (owner) {
-      if (owner.email.toLowerCase() !== data.email) throw new Error("Ese no es el correo del dueño.");
-      await exec("UPDATE users SET password_hash = ?, status = 'active' WHERE id = ?", hash, owner.id);
-      await exec("DELETE FROM sessions WHERE user_id = ?", owner.id);
+    // Puede haber más de un dueño; cada uno se crea con el código de instalación.
+    const existing = await one<{ id: string; role: string }>("SELECT id, role FROM users WHERE email = ?", data.email);
+    if (existing) {
+      if (existing.role !== "owner") throw new Error("Ese correo ya lo usa una cuenta que no es de dueño.");
+      await exec("UPDATE users SET password_hash = ?, status = 'active' WHERE id = ?", hash, existing.id);
+      await exec("DELETE FROM sessions WHERE user_id = ?", existing.id);
       return { message: "Contraseña del dueño actualizada." };
     }
     await exec(

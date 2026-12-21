@@ -9,11 +9,12 @@
    - Comando de publicación: `npm run deploy`
 5. En el Worker, agregar el secreto `SETUP_CODE`: un código largo (12 caracteres o más) que solo conozca el dueño.
 6. Conectar el dominio al Worker.
-7. Entrar a `https://SU-DOMINIO/instalar` y crear la cuenta del dueño.
+7. Entrar a `https://SU-DOMINIO/instalar` y crear la cuenta del dueño. Se puede repetir con otro correo para agregar otro dueño.
 
 ## Mantención
 - Pagos al día: el plan de Cloudflare y la renovación anual del dominio (dejar renovación automática).
 - Respaldo: panel del dueño → Mi cuenta → Descargar respaldo (una vez al mes).
 - D1 permite volver atrás la base hasta 30 días en el plan pagado (Time Travel).
-- Si el dueño olvida su contraseña: entrar a `/instalar` con el código de instalación y su mismo correo.
+- Si un dueño olvida su contraseña: entrar a `/instalar` con el código de instalación y su mismo correo.
+- Un dueño puede desactivar la cuenta de otro en Preparadores (no la propia).
 - Cambios en la base: agregar un archivo nuevo en `migrations/`; se aplica solo al publicar.

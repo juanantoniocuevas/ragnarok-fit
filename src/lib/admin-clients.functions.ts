@@ -49,10 +49,9 @@ async function assertActiveStaff(trainerId: string) {
   if (!t) throw new Error("El preparador elegido no existe o está desactivado");
 }
 
-async function assertIsTrainer(trainerId: string, actorId: string) {
-  const t = await one<{ role: string }>("SELECT role FROM users WHERE id = ?", trainerId);
-  if (t?.role === "owner" && trainerId === actorId) return t.role;
-  if (t?.role !== "trainer") throw new Error("Ese usuario no es preparador");
+async function staffRole(userId: string) {
+  const t = await one<{ role: string }>("SELECT role FROM users WHERE id = ? AND role IN ('trainer','owner')", userId);
+  if (!t) throw new Error("Esa cuenta no es del equipo");
   return t.role;
 }
 
@@ -207,8 +206,9 @@ export const ownerSetTrainerStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const actor = await auth.requireOwner();
-    if (data.trainerId === actor.id) throw new Error("No se puede desactivar la cuenta del dueño");
-    await assertIsTrainer(data.trainerId, actor.id);
+    // Un dueño puede desactivar a otro, pero nunca a sí mismo: siempre queda uno activo.
+    if (data.trainerId === actor.id) throw new Error("No puedes desactivar tu propia cuenta");
+    await staffRole(data.trainerId);
     let moved = 0;
     if (data.status === "disabled") {
       // Sus clientes pasan al dueño para que no queden sin preparador.
@@ -218,8 +218,8 @@ export const ownerSetTrainerStatus = createServerFn({ method: "POST" })
     return {
       ok: true,
       message: data.status === "disabled"
-        ? `Preparador desactivado. ${moved} cliente(s) pasaron a tu cargo.`
-        : "Preparador reactivado. Asígnale clientes desde la lista de clientes.",
+        ? `Cuenta desactivada. ${moved} cliente(s) pasaron a tu cargo.`
+        : "Cuenta reactivada. Asígnale clientes desde la lista de clientes.",
     };
   });
 
@@ -227,7 +227,10 @@ export const ownerResetTrainerPassword = createServerFn({ method: "POST" })
   .inputValidator((d: { trainerId: string; password: string }) => z.object({ trainerId: id, password: passwordSchema }).parse(d))
   .handler(async ({ data }) => {
     const actor = await auth.requireOwner();
-    await assertIsTrainer(data.trainerId, actor.id);
+    // La contraseña de otro dueño no se puede cambiar desde el panel.
+    if ((await staffRole(data.trainerId)) === "owner" && data.trainerId !== actor.id) {
+      throw new Error("No se puede cambiar la contraseña de otro dueño");
+    }
     await setPassword(data.trainerId, data.password, data.trainerId === actor.id);
     return { ok: true, message: "Contraseña actualizada correctamente." };
   });

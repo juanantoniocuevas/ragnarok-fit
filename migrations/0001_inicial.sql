@@ -11,8 +11,6 @@ CREATE TABLE users (
   created_at TEXT NOT NULL,
   last_sign_in_at TEXT
 );
--- Solo puede existir un dueño.
-CREATE UNIQUE INDEX users_un_dueno ON users(role) WHERE role = 'owner';
 
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,

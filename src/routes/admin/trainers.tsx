@@ -15,7 +15,7 @@ export const Route = createFileRoute("/admin/trainers")({ component: Trainers })
 
 // Solo el dueño (cuenta maestra) gestiona a los preparadores.
 function Trainers() {
-  const { isOwner, loading } = useAuth();
+  const { user, isOwner, loading } = useAuth();
   const navigate = useNavigate();
   const [rows, setRows] = useState<any[]>([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -102,7 +102,7 @@ function Trainers() {
                       <button onClick={() => setResetFor(t)} className="text-sm text-muted-foreground hover:text-gold">
                         Cambiar contraseña
                       </button>
-                      {!t.is_owner && (
+                      {t.id !== user?.id && (
                         <button onClick={() => toggleStatus(t)} className="text-sm text-muted-foreground hover:text-gold">
                           {t.status === "disabled" ? "Reactivar" : "Desactivar"}
                         </button>
