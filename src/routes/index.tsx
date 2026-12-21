@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 const heroBg = { url: "/hero-warriors.png" };
+import { COACH, NUTRICIONISTA } from "@/lib/site-content";
 import { Activity, Heart, Shield, Sparkles, Users, MessageCircle, ClipboardCheck, TrendingUp, GraduationCap, Award, Mail, Phone, Footprints, HandHeart, Infinity as InfinityIcon, Compass, Flame, Mountain, Accessibility, Baby, Apple, Salad } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -13,13 +14,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
-
-const WHATSAPP_URL = "https://wa.me/56965612792?text=Hola%20Erner,%20le%20hablo%20desde%20Ragnarok%20Fit.";
-const WHATSAPP_NUTRI_URL = "https://wa.me/56991490823?text=Hola%20Carolina,%20le%20hablo%20desde%20Ragnarok%20Fit.";
-const PHONE_DISPLAY = "+56 9 6561 2792";
-const PHONE_LINK = "tel:+56965612792";
-const EMAIL = "e.garrido03@ufromail.cl";
-const EMAIL_LINK = "mailto:e.garrido03@ufromail.cl";
 
 function Landing() {
   return (
@@ -66,7 +60,7 @@ function Landing() {
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-4">
             <Link to="/login" className="btn-primary">Ingresar a Mi Cuenta</Link>
-            <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="btn-secondary">
+            <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="btn-secondary">
               <MessageCircle className="mr-2 h-5 w-5" /> Hablar por WhatsApp
             </a>
             <a href="#coach" className="btn-secondary">Conocer al Coach</a>
@@ -242,14 +236,14 @@ function Landing() {
               </p>
 
               <div className="mt-6 w-full space-y-2 text-left">
-                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="btn-primary w-full">
+                <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="btn-primary w-full">
                   <MessageCircle className="mr-2 h-5 w-5" /> WhatsApp
                 </a>
-                <a href={PHONE_LINK} className="btn-secondary w-full">
-                  <Phone className="mr-2 h-4 w-4" /> {PHONE_DISPLAY}
+                <a href={COACH.phoneLink} className="btn-secondary w-full">
+                  <Phone className="mr-2 h-4 w-4" /> {COACH.phoneDisplay}
                 </a>
-                <a href={EMAIL_LINK} className="btn-secondary w-full text-xs">
-                  <Mail className="mr-2 h-4 w-4" /> {EMAIL}
+                <a href={COACH.emailLink} className="btn-secondary w-full text-xs">
+                  <Mail className="mr-2 h-4 w-4" /> {COACH.email}
                 </a>
               </div>
             </div>
@@ -319,18 +313,18 @@ function Landing() {
                   <div className="relative">
                     <div className="absolute -inset-2 rounded-full bg-gold/20 blur-xl" aria-hidden />
                     <div className="relative h-28 w-28 rounded-full border-2 border-gold bg-gradient-to-br from-navy to-background flex items-center justify-center font-rune text-4xl text-gold">
-                      CE
+                      {NUTRICIONISTA.iniciales}
                     </div>
                   </div>
                   <p className="eyebrow mt-5">Nutrición Deportiva</p>
                   <h3 className="mt-2 font-display text-xl uppercase tracking-wider text-gold">
-                    Carolina Espinoza Calfullán
+                    {NUTRICIONISTA.nombre}
                   </h3>
                   <p className="mt-2 font-body text-sm italic text-muted-foreground">
-                    Nutricionista — Universidad de La Frontera
+                    {NUTRICIONISTA.titulo}
                   </p>
                   <a
-                    href={WHATSAPP_NUTRI_URL}
+                    href={NUTRICIONISTA.whatsappUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="btn-primary mt-6 w-full"
@@ -354,13 +348,9 @@ function Landing() {
                         <h4 className="font-display text-xs uppercase tracking-wider">Especialidades</h4>
                       </div>
                       <ul className="mt-2 space-y-1 font-body text-sm text-muted-foreground">
-                        <li>• Nutrición deportiva</li>
-                        <li>• Composición corporal</li>
-                        <li>• Obesidad infantil</li>
-                        <li>• Nutrición escolar</li>
-                        <li>• Longevidad activa y rehabilitación</li>
-                        <li>• Enfermedades crónicas</li>
-                        <li>• Alimentación en TEA</li>
+                        {NUTRICIONISTA.especialidades.map((item) => (
+                          <li key={item}>• {item}</li>
+                        ))}
                       </ul>
                     </div>
                     <div>
@@ -369,9 +359,9 @@ function Landing() {
                         <h4 className="font-display text-xs uppercase tracking-wider">Credenciales</h4>
                       </div>
                       <ul className="mt-2 space-y-1 font-body text-sm text-muted-foreground">
-                        <li>• Diplomado en Nutrición Deportiva</li>
-                        <li>• Diplomado en Obesidad Infantil</li>
-                        <li>• Diplomado en Sarcopenia y Fragilidad Muscular</li>
+                        {NUTRICIONISTA.credenciales.map((item) => (
+                          <li key={item}>• {item}</li>
+                        ))}
                       </ul>
                     </div>
                   </div>
@@ -448,13 +438,13 @@ function Landing() {
           ¿Listo para comenzar? Escríbeme directamente y conversemos sobre tu objetivo.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-4">
-          <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="btn-primary">
+          <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="btn-primary">
             <MessageCircle className="mr-2 h-5 w-5" /> WhatsApp
           </a>
-          <a href={PHONE_LINK} className="btn-secondary">
-            <Phone className="mr-2 h-4 w-4" /> {PHONE_DISPLAY}
+          <a href={COACH.phoneLink} className="btn-secondary">
+            <Phone className="mr-2 h-4 w-4" /> {COACH.phoneDisplay}
           </a>
-          <a href={EMAIL_LINK} className="btn-secondary">
+          <a href={COACH.emailLink} className="btn-secondary">
             <Mail className="mr-2 h-4 w-4" /> Correo
           </a>
         </div>
@@ -465,16 +455,16 @@ function Landing() {
         <p className="font-display uppercase tracking-wider text-foreground">Erner Garrido Ibarra</p>
         <p className="mt-1 text-xs">Magíster en Educación Física · Instructor Kettlebell Nivel 1 y 2</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
-          <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-gold hover:underline">
+          <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-gold hover:underline">
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </a>
           <span className="opacity-40">·</span>
-          <a href={PHONE_LINK} className="inline-flex items-center gap-1 text-gold hover:underline">
-            <Phone className="h-4 w-4" /> {PHONE_DISPLAY}
+          <a href={COACH.phoneLink} className="inline-flex items-center gap-1 text-gold hover:underline">
+            <Phone className="h-4 w-4" /> {COACH.phoneDisplay}
           </a>
           <span className="opacity-40">·</span>
-          <a href={EMAIL_LINK} className="inline-flex items-center gap-1 text-gold hover:underline">
-            <Mail className="h-4 w-4" /> {EMAIL}
+          <a href={COACH.emailLink} className="inline-flex items-center gap-1 text-gold hover:underline">
+            <Mail className="h-4 w-4" /> {COACH.email}
           </a>
         </div>
         <p className="mt-6">© {new Date().getFullYear()} Ragnarok Fit. Todos los derechos reservados.</p>
