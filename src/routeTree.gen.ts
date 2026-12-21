@@ -18,6 +18,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminClientsRouteImport } from './routes/admin/clients'
+import { Route as AdminPhotoRouteImport } from './routes/admin/photo'
 import { Route as AdminRecommendationsRouteImport } from './routes/admin/recommendations'
 import { Route as AdminTrainersRouteImport } from './routes/admin/trainers'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
@@ -72,6 +73,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminClientsRoute = AdminClientsRouteImport.update({
   id: '/clients',
   path: '/clients',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminPhotoRoute = AdminPhotoRouteImport.update({
+  id: '/photo',
+  path: '/photo',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminRecommendationsRoute = AdminRecommendationsRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin/clients': typeof AdminClientsRouteWithChildren
+  '/admin/photo': typeof AdminPhotoRoute
   '/admin/recommendations': typeof AdminRecommendationsRoute
   '/admin/trainers': typeof AdminTrainersRoute
   '/dashboard/contact': typeof DashboardContactRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin/clients': typeof AdminClientsRouteWithChildren
+  '/admin/photo': typeof AdminPhotoRoute
   '/admin/recommendations': typeof AdminRecommendationsRoute
   '/admin/trainers': typeof AdminTrainersRoute
   '/dashboard/contact': typeof DashboardContactRoute
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin/clients': typeof AdminClientsRouteWithChildren
+  '/admin/photo': typeof AdminPhotoRoute
   '/admin/recommendations': typeof AdminRecommendationsRoute
   '/admin/trainers': typeof AdminTrainersRoute
   '/dashboard/contact': typeof DashboardContactRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin/clients'
+    | '/admin/photo'
     | '/admin/recommendations'
     | '/admin/trainers'
     | '/dashboard/contact'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin/clients'
+    | '/admin/photo'
     | '/admin/recommendations'
     | '/admin/trainers'
     | '/dashboard/contact'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin/clients'
+    | '/admin/photo'
     | '/admin/recommendations'
     | '/admin/trainers'
     | '/dashboard/contact'
@@ -326,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/clients'
       fullPath: '/admin/clients'
       preLoaderRoute: typeof AdminClientsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/photo': {
+      id: '/admin/photo'
+      path: '/photo'
+      fullPath: '/admin/photo'
+      preLoaderRoute: typeof AdminPhotoRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/recommendations': {
@@ -415,6 +434,7 @@ const AdminClientsRouteWithChildren = AdminClientsRoute._addFileChildren(
 
 interface AdminRouteRouteChildren {
   AdminClientsRoute: typeof AdminClientsRouteWithChildren
+  AdminPhotoRoute: typeof AdminPhotoRoute
   AdminRecommendationsRoute: typeof AdminRecommendationsRoute
   AdminTrainersRoute: typeof AdminTrainersRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -422,6 +442,7 @@ interface AdminRouteRouteChildren {
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminClientsRoute: AdminClientsRouteWithChildren,
+  AdminPhotoRoute: AdminPhotoRoute,
   AdminRecommendationsRoute: AdminRecommendationsRoute,
   AdminTrainersRoute: AdminTrainersRoute,
   AdminIndexRoute: AdminIndexRoute,

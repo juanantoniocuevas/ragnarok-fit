@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Users, MessageSquare, LogOut, ShieldCheck } from "lucide-react";
+import { Users, MessageSquare, LogOut, ShieldCheck, Camera } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({ ssr: false, component: AdminLayout });
 
@@ -27,7 +27,12 @@ function AdminLayout() {
   const links = [
     { to: "/admin/clients", label: isOwner ? "Clientes" : "Mis Clientes", icon: Users },
     { to: "/admin/recommendations", label: "Recomendaciones", icon: MessageSquare },
-    ...(isOwner ? [{ to: "/admin/trainers", label: "Preparadores", icon: ShieldCheck }] : []),
+    ...(isOwner
+      ? [
+          { to: "/admin/trainers", label: "Preparadores", icon: ShieldCheck },
+          { to: "/admin/photo", label: "Mi foto", icon: Camera },
+        ]
+      : []),
   ];
 
   return (

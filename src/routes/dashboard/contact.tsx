@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MessageCircle, Phone, Mail, GraduationCap, Award } from "lucide-react";
+import { CoachAvatar } from "@/components/CoachAvatar";
 import { COACH } from "@/lib/site-content";
 
 export const Route = createFileRoute("/dashboard/contact")({ component: Contact });
@@ -16,6 +17,7 @@ function Contact() {
       </div>
 
       <div className="surface-card surface-card-active p-8 text-center">
+        <CoachAvatar className="mx-auto mb-4 h-32 w-32 text-5xl" />
         <h2 className="font-display text-xl uppercase tracking-wider text-gold">Erner Garrido Ibarra</h2>
         <p className="mt-1 text-sm text-muted-foreground">Entrenador Principal · Fundador</p>
 

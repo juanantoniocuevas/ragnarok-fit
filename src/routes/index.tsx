@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 const heroBg = { url: "/hero-warriors.png" };
+import { CoachAvatar } from "@/components/CoachAvatar";
 import { COACH, NUTRICIONISTA } from "@/lib/site-content";
 import { Activity, Heart, Shield, Sparkles, Users, MessageCircle, ClipboardCheck, TrendingUp, GraduationCap, Award, Mail, Phone, Footprints, HandHeart, Infinity as InfinityIcon, Compass, Flame, Mountain, Accessibility, Baby, Apple, Salad } from "lucide-react";
 
@@ -223,9 +224,7 @@ function Landing() {
             <div className="surface-card surface-card-active lg:col-span-2 p-8 flex flex-col items-center text-center">
               <div className="relative">
                 <div className="absolute -inset-2 rounded-full bg-gold/20 blur-xl" aria-hidden />
-                <div className="relative h-40 w-40 rounded-full border-2 border-gold bg-gradient-to-br from-navy to-background flex items-center justify-center font-rune text-6xl text-gold">
-                  EG
-                </div>
+                <CoachAvatar className="relative h-40 w-40 text-6xl" />
               </div>
               <p className="eyebrow mt-6">Entrenador Principal</p>
               <h3 className="mt-2 font-display text-2xl uppercase tracking-wider text-gold">
