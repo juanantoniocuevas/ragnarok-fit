@@ -8,8 +8,7 @@
     {
       "binding": "DB",
       "database_name": "ragnarok-fit",
-      // Se reemplaza por el identificador real al crear la base en Cloudflare.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "9fd83284-d085-4ba6-976d-32f24cf91951",
       "migrations_dir": "migrations"
     }
   ]
