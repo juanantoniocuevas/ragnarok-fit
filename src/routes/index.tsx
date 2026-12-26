@@ -54,7 +54,7 @@ function Landing() {
             Vive más tiempo.
           </p>
           <p className="mx-auto mt-8 max-w-2xl font-body text-xl text-foreground/90 md:text-2xl">
-            Entrenamiento y nutrición a tu medida, con Erner Garrido y Carolina Espinoza.
+            Entrenamiento a tu medida con Erner Garrido, Magíster en Educación Física.
           </p>
           <p className="mt-4 inline-flex items-center gap-2 font-body text-lg text-foreground/90">
             <MapPin className="h-5 w-5 text-gold" aria-hidden /> {UBICACION}
