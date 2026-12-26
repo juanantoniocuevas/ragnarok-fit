@@ -3,14 +3,15 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 const heroBg = { url: "/hero-warriors.png" };
 import { CoachAvatar } from "@/components/CoachAvatar";
-import { COACH, NUTRICIONISTA } from "@/lib/site-content";
-import { Activity, Heart, Shield, Sparkles, Users, MessageCircle, ClipboardCheck, TrendingUp, GraduationCap, Award, Mail, Phone, Footprints, HandHeart, Infinity as InfinityIcon, Compass, Flame, Mountain, Accessibility, Baby, Apple, Salad } from "lucide-react";
+import { PortalPreview } from "@/components/PortalPreview";
+import { COACH, NUTRICIONISTA, UBICACION } from "@/lib/site-content";
+import { MessageCircle, GraduationCap, Award, Mail, Phone, Salad, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Ragnarok Fit — Entrena como un guerrero. Vive más tiempo." },
-      { name: "description", content: "Acompañamiento personalizado para mejorar tu salud, movilidad y calidad de vida. Dirigido por Erner Garrido Ibarra, Magíster en Educación Física." },
+      { name: "description", content: "Acompañamiento personalizado para mejorar tu salud, movilidad y calidad de vida en Vilcún, La Araucanía. Dirigido por Erner Garrido Ibarra, Magíster en Educación Física." },
     ],
   }),
   component: Landing,
@@ -25,7 +26,7 @@ function Landing() {
           <Logo className="h-16 w-auto md:h-20" />
           <nav className="flex items-center gap-3">
             <ThemeToggle />
-            <Link to="/login" className="btn-primary text-sm">Ingresar</Link>
+            <Link to="/login" className="btn-secondary text-sm">Ingresar</Link>
           </nav>
         </div>
       </header>
@@ -46,25 +47,23 @@ function Landing() {
 
         <div className="relative mx-auto max-w-5xl px-4 py-28 text-center md:py-36">
           <Logo className="mx-auto mb-8 h-44 w-auto md:h-60 lg:h-72 drop-shadow-2xl" />
-          <p className="eyebrow mb-4">Identidad · Disciplina · Legado</p>
           <h1 className="font-rune text-5xl leading-none text-gold md:text-7xl lg:text-8xl">
             Entrena como un guerrero.
           </h1>
-          <h2 className="mt-4 font-display text-2xl uppercase tracking-[0.3em] text-foreground/90 md:text-3xl">
+          <p className="mt-4 font-serif text-2xl font-semibold text-foreground/90 md:text-3xl">
             Vive más tiempo.
-          </h2>
-          <p className="mx-auto mt-8 max-w-2xl font-body text-lg italic text-foreground/85 md:text-xl">
-            Ragnarok Fit — acompañamiento personalizado para mejorar tu salud, movilidad y calidad de vida.
           </p>
-          <p className="mx-auto mt-3 max-w-2xl font-display text-sm uppercase tracking-[0.25em] text-gold/90 md:text-base">
-            Acompañamiento profesional en entrenamiento físico y nutrición deportiva.
+          <p className="mx-auto mt-8 max-w-2xl font-body text-xl text-foreground/90 md:text-2xl">
+            Entrenamiento y nutrición a tu medida, con Erner Garrido y Carolina Espinoza.
+          </p>
+          <p className="mt-4 inline-flex items-center gap-2 font-body text-lg text-foreground/90">
+            <MapPin className="h-5 w-5 text-gold" aria-hidden /> {UBICACION}
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-4">
-            <Link to="/login" className="btn-primary">Ingresar a Mi Cuenta</Link>
-            <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="btn-secondary">
+            <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="btn-primary">
               <MessageCircle className="mr-2 h-5 w-5" /> Hablar por WhatsApp
             </a>
-            <a href="#coach" className="btn-secondary">Conocer al Coach</a>
+            <a href="#coach" className="btn-secondary">Conocer a Erner</a>
           </div>
         </div>
       </section>
@@ -76,130 +75,70 @@ function Landing() {
         <div className="absolute inset-0 knot-pattern opacity-25 dark:opacity-30" aria-hidden />
         <div className="relative">
           <p className="eyebrow text-center">Capítulo I</p>
-          <h2 className="mt-2 text-center font-display text-4xl uppercase tracking-wide md:text-5xl">
+          <h2 className="mt-2 text-center font-display text-4xl md:text-5xl">
             El Camino del <span className="text-gold">Guerrero</span>
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-center font-body text-lg italic text-muted-foreground">
-            Un proceso claro, guiado paso a paso.
-          </p>
-          <div className="mt-12 grid gap-6 md:grid-cols-4">
+          <ol className="mx-auto mt-12 max-w-3xl divide-y divide-border border-y border-border">
             {[
-              { n: "I", t: "Evaluación inicial", d: "Conocemos tu estado actual, objetivos y limitaciones." },
-              { n: "II", t: "Plan personalizado", d: "Diseñamos una ruta a tu medida." },
-              { n: "III", t: "Entrenamiento guiado", d: "Sesiones presenciales con supervisión profesional." },
-              { n: "IV", t: "Seguimiento continuo", d: "Revisión de progreso en tu portal personal." },
+              { n: "I", t: "Evaluación inicial", d: "Vemos cómo estás hoy, qué quieres lograr y si tienes alguna lesión o limitación." },
+              { n: "II", t: "Plan personalizado", d: "Con eso armamos un plan para ti, no una rutina copiada." },
+              { n: "III", t: "Entrenamiento guiado", d: "Entrenas con la supervisión de un profesional que corrige tu técnica." },
+              { n: "IV", t: "Seguimiento", d: "Te medimos cada cierto tiempo y ajustamos el plan según cómo vas." },
             ].map((s) => (
-              <div key={s.n} className="surface-card surface-card-active p-6">
-                <div className="font-display text-4xl font-bold text-gold">{s.n}</div>
-                <h3 className="mt-3 font-display text-lg uppercase tracking-wider">{s.t}</h3>
-                <p className="mt-2 font-body text-base text-muted-foreground">{s.d}</p>
-              </div>
+              <li key={s.n} className="flex gap-6 py-6">
+                <span className="w-10 shrink-0 text-right font-serif text-3xl font-semibold leading-tight text-gold" aria-hidden>{s.n}</span>
+                <div>
+                  <h3 className="text-xl">{s.t}</h3>
+                  <p className="mt-1 font-body text-lg text-muted-foreground">{s.d}</p>
+                </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       <div className="runic-divider mx-auto max-w-3xl" />
 
-      {/* Filosofía — narrativa de misión y visión */}
-      <section id="filosofia" className="relative overflow-hidden py-28">
-        <div className="absolute inset-0 knot-pattern opacity-20 dark:opacity-30" aria-hidden />
-        <div className="braid-vertical absolute left-0 top-0 hidden h-full w-8 opacity-50 lg:block" aria-hidden />
-        <div className="braid-vertical absolute right-0 top-0 hidden h-full w-8 opacity-50 lg:block" aria-hidden />
-
-        <div className="relative mx-auto max-w-6xl px-4">
-          <p className="eyebrow text-center">Capítulo II · Filosofía</p>
-          <h2 className="mt-2 text-center font-rune text-5xl leading-none text-gold md:text-6xl">
-            Cada guerrero tiene su <span className="italic">propia batalla</span>.
-          </h2>
-          <p className="mx-auto mt-6 max-w-3xl text-center font-body text-xl italic text-foreground/85">
-            No entrenamos cuerpos en serie. Forjamos historias únicas — una a una, con paciencia de herrero
-            y mirada de estratega.
-          </p>
-
-          {/* Cuatro versos */}
-          <div className="mt-16 grid gap-6 md:grid-cols-2">
-            {[
-              {
-                icon: Compass,
-                verse: "Tu camino, tu ritmo.",
-                body: "Edad, condición, historia y objetivos: nada se asume. Cada plan se diseña sobre quien eres hoy, no sobre quien debería ser otro.",
-              },
-              {
-                icon: HandHeart,
-                verse: "Nunca entrenas solo.",
-                body: "Detrás de cada repetición hay un guía que conoce tu nombre, tus límites y tus victorias pequeñas. El acompañamiento es la verdadera técnica.",
-              },
-              {
-                icon: Mountain,
-                verse: "El progreso se construye paso a paso.",
-                body: "No prometemos milagros en treinta días. Prometemos hábitos que aún estarán contigo en treinta años.",
-              },
-              {
-                icon: InfinityIcon,
-                verse: "Entrenar para toda la vida.",
-                body: "Movilidad, fuerza, descanso, mente clara. Lo que entrenamos hoy es la libertad de mañana.",
-              },
-            ].map((v) => (
-              <div key={v.verse} className="surface-card surface-card-active p-7">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-md border border-gold/40 bg-gold/10 p-2">
-                    <v.icon className="h-5 w-5 text-gold" />
-                  </div>
-                  <h3 className="font-display text-lg uppercase tracking-wider text-foreground">{v.verse}</h3>
-                </div>
-                <p className="mt-4 font-body text-base leading-relaxed text-muted-foreground">{v.body}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Manifiesto inclusión */}
-          <div className="relative mt-20 overflow-hidden rounded-lg border border-gold/30 bg-gradient-to-br from-background via-background/90 to-background p-10 md:p-14">
-            <div className="absolute inset-0 knot-pattern opacity-15" aria-hidden />
-            <div className="relative grid gap-10 lg:grid-cols-5 lg:items-center">
-              <div className="lg:col-span-3">
-                <p className="eyebrow">El salón de todos</p>
-                <h3 className="mt-3 font-rune text-4xl leading-tight text-gold md:text-5xl">
-                  La fuerza no tiene <span className="italic">edad, género ni forma</span>.
-                </h3>
-                <p className="mt-5 font-body text-lg italic text-foreground/85">
-                  Mujeres recuperando su poder. Hombres reaprendiendo a moverse. Personas construyendo una vida
-                  activa y autónoma. Jóvenes encontrando disciplina. Niños descubriendo el juego del cuerpo.
-                  Personas con discapacidad entrenando sin barreras.
-                </p>
-                <p className="mt-4 font-body text-base text-muted-foreground">
-                  En Ragnarok Fit cabe cualquier guerrero que decida empezar. La comunidad se construye con todos
-                  o no se construye.
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-3 lg:col-span-2">
-                {[
-                  { i: Users, t: "Mujeres" },
-                  { i: Shield, t: "Hombres" },
-                  { i: Heart, t: "Vida Activa" },
-                  { i: Flame, t: "Jóvenes" },
-                  { i: Baby, t: "Niños" },
-                  { i: Accessibility, t: "Inclusión real" },
-                ].map((g) => (
-                  <div key={g.t} className="surface-card flex flex-col items-center justify-center gap-2 p-4 text-center">
-                    <g.i className="h-6 w-6 text-gold" />
-                    <span className="font-display text-xs uppercase tracking-wider">{g.t}</span>
-                  </div>
-                ))}
-              </div>
+      {/* Filosofía y beneficios */}
+      <section id="filosofia" className="mx-auto max-w-6xl px-4 py-24">
+        <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <p className="eyebrow">Capítulo II</p>
+            <h2 className="mt-2 font-rune text-5xl leading-none text-gold md:text-6xl">
+              Cada guerrero tiene su propia batalla.
+            </h2>
+            <div className="mt-6 space-y-4 font-body text-xl text-foreground/90">
+              <p>
+                Hay quien llega porque le duele la espalda, quien quiere volver a jugar con sus hijos y quien
+                nunca ha pisado un gimnasio. No tiene sentido que todos hagan lo mismo.
+              </p>
+              <p>
+                Tampoco prometemos cambios en treinta días. Preferimos que dentro de unos años sigas
+                entrenando.
+              </p>
+              <p>
+                Entrenan mujeres, hombres, jóvenes, niños, personas mayores y personas con discapacidad. No
+                necesitas estar en forma para empezar.
+              </p>
             </div>
           </div>
 
-          {/* Cierre — referente comunitario */}
-          <div className="mt-20 text-center">
-            <Footprints className="mx-auto h-8 w-8 text-gold" aria-hidden />
-            <p className="mx-auto mt-6 max-w-2xl font-rune text-3xl leading-snug text-foreground md:text-4xl">
-              La fuerza nace de la <span className="text-gold">constancia</span>.
-            </p>
-            <p className="mx-auto mt-4 max-w-2xl font-body text-base italic text-muted-foreground">
-              Y la constancia se contagia. Por eso Ragnarok Fit no quiere ser un gimnasio más — quiere ser el lugar
-              donde la comunidad recuerda cómo cuidarse a sí misma.
-            </p>
+          <div>
+            <h3 className="text-2xl">Para qué te sirve</h3>
+            <dl className="mt-4 divide-y divide-border border-y border-border">
+              {[
+                { t: "Movilidad", d: "Agacharte, girar y levantar los brazos con más libertad." },
+                { t: "Fuerza", d: "Cargar las bolsas, subir escaleras, mover un mueble." },
+                { t: "Equilibrio", d: "Pisar con más seguridad y reducir el riesgo de caídas." },
+                { t: "Independencia", d: "Seguir haciendo tus cosas por tu cuenta con los años." },
+                { t: "Energía", d: "Llegar mejor al final del día y descansar mejor." },
+              ].map((b) => (
+                <div key={b.t} className="py-4 sm:flex sm:gap-6">
+                  <dt className="w-40 shrink-0 font-serif text-lg font-semibold text-gold">{b.t}</dt>
+                  <dd className="font-body text-lg text-foreground/90">{b.d}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </div>
       </section>
@@ -210,15 +149,11 @@ function Landing() {
       <section id="coach" className="relative mx-auto max-w-6xl px-4 py-24">
         <div className="absolute inset-0 knot-pattern opacity-20 dark:opacity-30" aria-hidden />
         <div className="relative">
-          <p className="eyebrow text-center">Capítulo III · Fundador</p>
+          <p className="eyebrow text-center">Capítulo III</p>
 
-          <h2 className="mt-2 text-center font-display text-4xl uppercase tracking-wide md:text-5xl">
+          <h2 className="mt-2 text-center font-display text-4xl md:text-5xl">
             Conoce a tu <span className="text-gold">Coach</span>
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-center font-body text-lg italic text-muted-foreground">
-            Detrás de cada guerrero hay un guía. Detrás de Ragnarok Fit, hay un profesional dedicado a tu evolución.
-          </p>
-
           <div className="mt-12 grid gap-8 lg:grid-cols-5">
             {/* Portrait / Identity */}
             <div className="surface-card surface-card-active lg:col-span-2 p-8 flex flex-col items-center text-center">
@@ -227,10 +162,10 @@ function Landing() {
                 <CoachAvatar className="relative h-40 w-40 text-6xl" />
               </div>
               <p className="eyebrow mt-6">Entrenador Principal</p>
-              <h3 className="mt-2 font-display text-2xl uppercase tracking-wider text-gold">
+              <h3 className="mt-2 font-serif text-2xl text-gold">
                 Erner Garrido Ibarra
               </h3>
-              <p className="mt-3 font-body text-base italic text-muted-foreground">
+              <p className="mt-3 font-body text-base text-muted-foreground">
                 "Tu fuerza no se mide en kilos, se mide en años de vida con energía."
               </p>
 
@@ -241,7 +176,7 @@ function Landing() {
                 <a href={COACH.phoneLink} className="btn-secondary w-full">
                   <Phone className="mr-2 h-4 w-4" /> {COACH.phoneDisplay}
                 </a>
-                <a href={COACH.emailLink} className="btn-secondary w-full text-xs">
+                <a href={COACH.emailLink} className="btn-secondary w-full normal-case tracking-normal">
                   <Mail className="mr-2 h-4 w-4" /> {COACH.email}
                 </a>
               </div>
@@ -251,9 +186,9 @@ function Landing() {
             <div className="lg:col-span-3 space-y-4">
               <div className="surface-card p-6">
                 <p className="font-body text-lg leading-relaxed text-foreground/90">
-                  Más de una década formando personas que buscan recuperar movilidad, fuerza y bienestar.
-                  Mi enfoque combina <span className="text-gold font-semibold">ciencia del entrenamiento</span>,
-                  acompañamiento cercano y hábitos sostenibles para que el progreso sea <em>real y duradero</em>.
+                  Llevo más de una década trabajando con personas que quieren recuperar movilidad, fuerza y
+                  bienestar. Me importa que entiendas lo que haces, que te sientas acompañado y que puedas
+                  sostenerlo en el tiempo.
                 </p>
               </div>
 
@@ -286,8 +221,8 @@ function Landing() {
                         <c.icon className="h-5 w-5 text-gold" />
                       </div>
                       <div>
-                        <h4 className="font-display text-sm uppercase tracking-wider text-foreground">{c.title}</h4>
-                        <p className="mt-1 font-body text-sm text-muted-foreground">{c.detail}</p>
+                        <h4 className="font-serif text-base text-foreground">{c.title}</h4>
+                        <p className="mt-1 font-body text-base text-muted-foreground">{c.detail}</p>
                       </div>
                     </div>
                   </div>
@@ -316,10 +251,10 @@ function Landing() {
                     </div>
                   </div>
                   <p className="eyebrow mt-5">Nutrición Deportiva</p>
-                  <h3 className="mt-2 font-display text-xl uppercase tracking-wider text-gold">
+                  <h3 className="mt-2 font-serif text-xl text-gold">
                     {NUTRICIONISTA.nombre}
                   </h3>
-                  <p className="mt-2 font-body text-sm italic text-muted-foreground">
+                  <p className="mt-2 font-body text-base text-muted-foreground">
                     {NUTRICIONISTA.titulo}
                   </p>
                   <a
@@ -335,18 +270,17 @@ function Landing() {
                 {/* Detalles */}
                 <div className="p-7 lg:col-span-3">
                   <p className="font-body text-base leading-relaxed text-foreground/90">
-                    Apoya a los miembros de Ragnarok Fit con <span className="text-gold font-semibold">evaluación nutricional</span>,
-                    composición corporal, antropometría, bioimpedancia y planes de alimentación personalizados orientados
-                    a mejorar salud, rendimiento y calidad de vida.
+                    Carolina evalúa tu alimentación y tu composición corporal, con antropometría y bioimpedancia,
+                    y arma un plan de comidas pensado para ti.
                   </p>
 
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     <div>
                       <div className="flex items-center gap-2">
                         <Salad className="h-4 w-4 text-gold" />
-                        <h4 className="font-display text-xs uppercase tracking-wider">Especialidades</h4>
+                        <h4 className="font-serif text-base">Especialidades</h4>
                       </div>
-                      <ul className="mt-2 space-y-1 font-body text-sm text-muted-foreground">
+                      <ul className="mt-2 space-y-1 font-body text-base text-muted-foreground">
                         {NUTRICIONISTA.especialidades.map((item) => (
                           <li key={item}>• {item}</li>
                         ))}
@@ -355,9 +289,9 @@ function Landing() {
                     <div>
                       <div className="flex items-center gap-2">
                         <Award className="h-4 w-4 text-gold" />
-                        <h4 className="font-display text-xs uppercase tracking-wider">Credenciales</h4>
+                        <h4 className="font-serif text-base">Credenciales</h4>
                       </div>
-                      <ul className="mt-2 space-y-1 font-body text-sm text-muted-foreground">
+                      <ul className="mt-2 space-y-1 font-body text-base text-muted-foreground">
                         {NUTRICIONISTA.credenciales.map((item) => (
                           <li key={item}>• {item}</li>
                         ))}
@@ -373,69 +307,39 @@ function Landing() {
 
       <div className="runic-divider mx-auto max-w-3xl" />
 
-      {/* Benefits */}
-      <section className="mx-auto max-w-6xl px-4 py-24">
-        <p className="eyebrow text-center">Capítulo IV</p>
-        <h2 className="mt-2 text-center font-display text-4xl uppercase tracking-wide md:text-5xl">
-          Tu Legado <span className="text-gold">Empieza Aquí</span>
-        </h2>
-        <p className="mx-auto mt-3 max-w-xl text-center font-body text-lg italic text-muted-foreground">
-          Más años con energía. Más fuerza para lo que importa.
-        </p>
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {[
-            { i: Activity, t: "Mejor movilidad", d: "Recupera rango y libertad de movimiento." },
-            { i: Shield, t: "Fuerza funcional", d: "Aplicada a tu día a día." },
-            { i: Heart, t: "Equilibrio", d: "Previene caídas y gana confianza." },
-            { i: Sparkles, t: "Independencia", d: "Mantén autonomía toda la vida." },
-            { i: TrendingUp, t: "Calidad de vida", d: "Más energía, mejor descanso." },
-            { i: Users, t: "Apoyo multidisciplinario", d: "Entrenamiento y nutrición trabajando juntos para ayudarte a construir hábitos sostenibles y resultados duraderos." },
-          ].map((b) => (
-            <div key={b.t} className="surface-card p-6">
-              <b.i className="h-8 w-8 text-gold" />
-              <h3 className="mt-4 font-display text-lg uppercase tracking-wider">{b.t}</h3>
-              <p className="mt-2 font-body text-base text-muted-foreground">{b.d}</p>
-            </div>
-          ))}
+      {/* Portal */}
+      <section id="portal" className="mx-auto max-w-6xl px-4 py-24">
+        <div className="grid items-center gap-12 lg:grid-cols-2">
+          <div>
+            <p className="eyebrow">Capítulo IV</p>
+            <h2 className="mt-2 font-display text-4xl md:text-5xl">
+              Tu <span className="text-gold">portal personal</span>
+            </h2>
+            <p className="mt-6 font-body text-xl text-foreground/90">
+              Cada alumno tiene su cuenta. Ahí quedan guardadas tus mediciones, ves en gráficos cómo han
+              cambiado y lees los mensajes de tu preparador.
+            </p>
+            <p className="mt-4 font-body text-xl text-foreground/90">Puedes revisarlo desde el celular cuando quieras.</p>
+            <Link to="/login" className="mt-6 inline-block font-body text-lg text-gold underline underline-offset-4">
+              Ya tengo cuenta
+            </Link>
+          </div>
+          <PortalPreview />
         </div>
       </section>
 
       <div className="runic-divider mx-auto max-w-3xl" />
 
-      {/* Platform preview */}
-      <section className="relative mx-auto max-w-6xl px-4 py-24">
-        <div className="absolute inset-0 knot-pattern opacity-20 dark:opacity-25" aria-hidden />
-        <div className="relative">
-          <p className="eyebrow text-center">Capítulo V</p>
-          <h2 className="mt-2 text-center font-display text-4xl uppercase tracking-wide md:text-5xl">
-            Tu <span className="text-gold">Portal Personal</span>
-          </h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {[
-              { i: TrendingUp, t: "Tu progreso", d: "Peso, grasa y masa muscular en gráficos claros." },
-              { i: ClipboardCheck, t: "Historial completo", d: "Cada medición queda registrada." },
-              { i: Users, t: "Perfil físico", d: "Tus datos base y objetivos." },
-              { i: MessageCircle, t: "Recomendaciones", d: "Mensajes directos de tu entrenador." },
-            ].map((b) => (
-              <div key={b.t} className="surface-card p-6">
-                <b.i className="h-7 w-7 text-gold" />
-                <h3 className="mt-4 font-display text-base uppercase tracking-wider">{b.t}</h3>
-                <p className="mt-2 font-body text-base text-muted-foreground">{b.d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Contact */}
       <section id="contacto" className="mx-auto max-w-3xl px-4 py-24 text-center">
         <p className="eyebrow">Contacto</p>
-        <h2 className="mt-2 font-display text-4xl uppercase tracking-wide md:text-5xl">
+        <h2 className="mt-2 font-display text-4xl md:text-5xl">
           Habla con <span className="text-gold">Erner</span>
         </h2>
-        <p className="mt-3 font-body text-lg italic text-muted-foreground">
-          ¿Listo para comenzar? Escríbeme directamente y conversemos sobre tu objetivo.
+        <p className="mt-3 font-body text-lg text-muted-foreground">
+          Cuéntame qué te gustaría lograr y vemos por dónde partir.
         </p>
+        <p className="mt-2 font-body text-lg text-muted-foreground">{UBICACION}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-4">
           <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="btn-primary">
             <MessageCircle className="mr-2 h-5 w-5" /> WhatsApp
@@ -451,8 +355,9 @@ function Landing() {
 
       <footer className="border-t border-border py-10 text-center text-sm text-muted-foreground">
         <Logo className="mx-auto mb-3 h-16 w-auto" />
-        <p className="font-display uppercase tracking-wider text-foreground">Erner Garrido Ibarra</p>
-        <p className="mt-1 text-xs">Magíster en Educación Física · Instructor Kettlebell Nivel 1 y 2</p>
+        <p className="font-serif text-foreground">Erner Garrido Ibarra</p>
+        <p className="mt-1">Magíster en Educación Física · Instructor Kettlebell Nivel 1 y 2</p>
+        <p className="mt-1">{UBICACION}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <a href={COACH.whatsappUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-gold hover:underline">
             <MessageCircle className="h-4 w-4" /> WhatsApp

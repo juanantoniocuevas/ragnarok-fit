@@ -3,6 +3,8 @@
 const whatsapp = (numero: string, nombre: string) =>
   `https://wa.me/${numero}?text=${encodeURIComponent(`Hola ${nombre}, le hablo desde Ragnarok Fit.`)}`;
 
+export const UBICACION = "Vilcún, La Araucanía";
+
 export const COACH = {
   whatsappUrl: whatsapp("56965612792", "Erner"),
   phoneDisplay: "+56 9 6561 2792",
